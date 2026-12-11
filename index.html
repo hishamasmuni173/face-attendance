@@ -1,0 +1,1601 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Class Attendance</title>
+<style>
+:root{
+  --bg:#f3f6f9;--surface:#ffffff;--surface-2:#f7f9fb;--border:#dde5ec;--border-strong:#b9c7d3;
+  --text:#132433;--muted:#53687a;--primary:#0f766e;--primary-ink:#ffffff;--primary-soft:#e0f2ef;
+  --good:#15803d;--good-soft:#e5f5ea;--warn:#b45309;--warn-soft:#fdf1e1;--bad:#b91c1c;--bad-soft:#fde8e8;
+  --info:#1d4ed8;--info-soft:#e6edfd;--header:#0f2233;--shadow:0 1px 2px rgba(16,37,57,.06),0 4px 16px rgba(16,37,57,.06);
+  --radius:14px;
+}
+[data-theme=dark]{
+  --bg:#0d1620;--surface:#14212d;--surface-2:#192836;--border:#263848;--border-strong:#3a5064;
+  --text:#e5edf3;--muted:#9ab0c2;--primary:#2dd4bf;--primary-ink:#04201d;--primary-soft:#123c3a;
+  --good:#4ade80;--good-soft:#123423;--warn:#fbbf24;--warn-soft:#3a2c0e;--bad:#f87171;--bad-soft:#3d1a1a;
+  --info:#93b4fd;--info-soft:#1a2747;--header:#0a121a;--shadow:0 1px 2px rgba(0,0,0,.3),0 4px 16px rgba(0,0,0,.25);
+}
+*{box-sizing:border-box}
+html{scroll-padding-top:80px}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+h1,h2,h3,p{margin:0}
+h2{font-size:22px;letter-spacing:-.01em}
+h3{font-size:16px;margin-bottom:10px}
+a{color:var(--primary)}
+[hidden]{display:none!important}
+:focus-visible{outline:3px solid var(--primary);outline-offset:2px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* Header */
+header{position:sticky;top:0;z-index:20;background:var(--header);color:#fff;box-shadow:0 2px 10px rgba(0,0,0,.15)}
+.bar{max-width:1180px;margin:0 auto;padding:10px 16px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:18px;margin-right:auto}
+.brand svg{width:28px;height:28px}
+nav{display:flex;gap:4px;flex-wrap:wrap}
+nav button{background:transparent;color:#c9d7e3;border:0;padding:8px 14px;border-radius:10px;font-weight:600}
+nav button:hover{background:rgba(255,255,255,.08);color:#fff}
+nav button[aria-current=page]{background:rgba(45,212,191,.18);color:#fff;box-shadow:inset 0 -2px 0 #2dd4bf}
+.icon-btn{background:rgba(255,255,255,.08);color:#fff;border:0;width:38px;height:38px;border-radius:10px;display:grid;place-items:center;padding:0}
+
+/* Layout */
+main{max-width:1180px;margin:24px auto 120px;padding:0 16px}
+.page-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+.page-head p{color:var(--muted);margin-top:4px}
+.page-head select{width:auto;max-width:220px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:20px;box-shadow:var(--shadow)}
+.stack>*+*{margin-top:16px}
+.cols{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:16px;align-items:start}
+@media (max-width:900px){.cols{grid-template-columns:minmax(0,1fr)}}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.row.end{justify-content:flex-end}
+.spacer{flex:1}
+.muted{color:var(--muted)}
+small{color:var(--muted)}
+
+/* Controls */
+button,input,select,textarea{font:inherit;color:inherit}
+.btn{display:inline-flex;align-items:center;gap:6px;border:1px solid transparent;border-radius:10px;padding:8px 14px;font-weight:600;cursor:pointer;background:var(--primary);color:var(--primary-ink);white-space:nowrap}
+.btn:hover{filter:brightness(1.07)}
+.btn.secondary{background:var(--surface);color:var(--text);border-color:var(--border-strong)}
+.btn.secondary:hover{background:var(--surface-2)}
+.btn.ghost{background:transparent;color:var(--text);border-color:transparent}
+.btn.ghost:hover{background:var(--surface-2)}
+.btn.danger{background:var(--bad);color:#fff}
+.btn.danger-outline{background:transparent;color:var(--bad);border-color:var(--bad)}
+.btn.small{padding:5px 10px;font-size:13px;border-radius:8px}
+.btn:disabled,.btn[aria-disabled=true]{opacity:.5;cursor:not-allowed;filter:none}
+.btn svg{width:16px;height:16px;flex:none}
+button{cursor:pointer}
+label.field{display:block}
+label.field>span{display:block;font-weight:600;font-size:13px;margin-bottom:4px}
+input[type=text],input[type=search],input[type=number],input[type=datetime-local],select,textarea{width:100%;background:var(--surface);border:1px solid var(--border-strong);border-radius:10px;padding:8px 11px}
+input:focus,select:focus,textarea:focus{border-color:var(--primary);outline:2px solid color-mix(in srgb,var(--primary) 30%,transparent);outline-offset:0}
+.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+.check{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:10px;background:var(--surface-2);border:1px solid var(--border)}
+.check input{margin-top:3px;width:17px;height:17px;accent-color:var(--primary)}
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+.toolbar input[type=search]{max-width:280px}
+.toolbar select{max-width:200px}
+
+/* Metrics */
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px}
+.metric{padding:16px 18px}
+.metric .label{color:var(--muted);font-size:13px;font-weight:600}
+.metric .value{font-size:30px;font-weight:750;letter-spacing:-.02em;line-height:1.2;margin-top:2px}
+.metric .hint{font-size:12px;color:var(--muted)}
+.metric.alert .value{color:var(--bad)}
+
+/* Tables */
+.table-wrap{overflow:auto;border:1px solid var(--border);border-radius:12px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--border);vertical-align:middle}
+th{background:var(--surface-2);font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);position:sticky;top:0}
+th button{all:unset;cursor:pointer}
+th button:focus-visible{outline:2px solid var(--primary)}
+tr:last-child td{border-bottom:0}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.empty{padding:28px;text-align:center;color:var(--muted)}
+
+/* Chips */
+.chip{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:650;padding:2px 9px;border-radius:999px;background:var(--surface-2);color:var(--muted);border:1px solid var(--border);white-space:nowrap}
+.chip.good{background:var(--good-soft);color:var(--good);border-color:transparent}
+.chip.warn{background:var(--warn-soft);color:var(--warn);border-color:transparent}
+.chip.bad{background:var(--bad-soft);color:var(--bad);border-color:transparent}
+.chip.info{background:var(--info-soft);color:var(--info);border-color:transparent}
+
+/* Rate bar */
+.rate{display:flex;align-items:center;gap:8px;min-width:150px}
+.rate .track{flex:1;height:8px;border-radius:99px;background:var(--surface-2);border:1px solid var(--border);overflow:hidden}
+.rate .fill{height:100%;background:var(--primary);border-radius:99px}
+.rate.low .fill{background:var(--bad)}
+.rate span{width:44px;text-align:right;font-variant-numeric:tabular-nums;font-weight:650}
+
+/* Chart */
+.chart{position:relative}
+.chart svg{display:block;width:100%;height:auto;overflow:visible}
+.chart .grid line{stroke:var(--border);stroke-width:1}
+.chart .axis text{fill:var(--muted);font-size:11px}
+.chart rect.bar{fill:var(--primary)}
+.chart rect.bar.active{fill:color-mix(in srgb,var(--primary) 70%,var(--text))}
+.chart .threshold{stroke:var(--bad);stroke-dasharray:4 4;stroke-width:1.5}
+.chart .threshold-label{fill:var(--bad);font-size:11px;font-weight:600}
+.tooltip{position:absolute;pointer-events:none;background:var(--text);color:var(--bg);font-size:12px;padding:6px 9px;border-radius:8px;white-space:nowrap;transform:translate(-50%,-110%);z-index:5}
+
+/* Student list */
+.people{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:12px}
+.person{display:flex;gap:12px;align-items:flex-start;padding:14px}
+.avatar{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;font-weight:700;background:var(--primary-soft);color:var(--primary);flex:none}
+.person .info{flex:1;min-width:0}
+.person .name{font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.person .meta{font-size:13px;color:var(--muted)}
+.person .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.person .actions{display:flex;gap:4px;margin-top:10px;flex-wrap:wrap}
+
+/* Media */
+.media{position:relative;background:#0b1620;border-radius:12px;overflow:hidden}
+.media video,.media img,.media canvas{display:block;width:100%;height:auto;max-height:70vh;object-fit:contain}
+.photo-stage{position:relative;display:inline-block;width:100%;line-height:0}
+.photo-stage img{width:100%;height:auto;display:block}
+.facebox{position:absolute;border:3px solid #fbbf24;border-radius:6px;background:transparent;padding:0;cursor:pointer;box-shadow:0 0 0 1px rgba(0,0,0,.5)}
+.facebox.matched{border-color:#34d399}
+.facebox.manual{border-color:#60a5fa}
+.facebox.ignored{border-color:#94a3b8;border-style:dashed;opacity:.7}
+.facebox:hover,.facebox:focus-visible{box-shadow:0 0 0 3px rgba(255,255,255,.85)}
+.facebox .tag{position:absolute;left:-3px;top:calc(100% + 3px);line-height:1.2;font-size:12px;font-weight:700;padding:2px 6px;border-radius:5px;background:#fbbf24;color:#1a1a1a;white-space:nowrap;max-width:220px;overflow:hidden;text-overflow:ellipsis}
+.facebox.matched .tag{background:#34d399}
+.facebox.manual .tag{background:#60a5fa}
+.facebox.ignored .tag{background:#94a3b8}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin-top:8px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;border:3px solid;margin-right:5px;vertical-align:-1px}
+.thumbs{display:flex;gap:8px;flex-wrap:wrap}
+.thumb{position:relative;width:76px;height:76px;border-radius:10px;overflow:hidden;border:2px solid var(--border);background:var(--surface-2);display:grid;place-items:center;font-size:12px;color:var(--muted);text-align:center;padding:0}
+.thumb img{width:100%;height:100%;object-fit:cover}
+.thumb.active{border-color:var(--primary)}
+.thumb .x{position:absolute;top:2px;right:2px;width:22px;height:22px;border-radius:50%;border:0;background:rgba(0,0,0,.65);color:#fff;font-size:14px;line-height:1;display:grid;place-items:center;padding:0}
+.dropzone{border:2px dashed var(--border-strong);border-radius:12px;padding:22px;text-align:center;color:var(--muted);background:var(--surface-2)}
+.dropzone.over{border-color:var(--primary);background:var(--primary-soft)}
+
+/* Roster review */
+.roster{display:flex;flex-direction:column;gap:6px;max-height:640px;overflow:auto;padding-right:2px}
+.rrow{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;border:1px solid var(--border);background:var(--surface)}
+.rrow.present{border-color:color-mix(in srgb,var(--good) 45%,var(--border));background:color-mix(in srgb,var(--good-soft) 60%,var(--surface))}
+.rrow.excused{border-color:color-mix(in srgb,var(--info) 40%,var(--border))}
+.rrow .who{flex:1;min-width:0}
+.rrow .who b{display:block;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rrow .who small{display:block}
+.seg{display:inline-flex;border:1px solid var(--border-strong);border-radius:9px;overflow:hidden;flex:none}
+.seg button{border:0;background:var(--surface);padding:5px 9px;font-size:12px;font-weight:650;color:var(--muted)}
+.seg button+button{border-left:1px solid var(--border-strong)}
+.seg button[aria-pressed=true][data-v=present]{background:var(--good);color:#fff}
+.seg button[aria-pressed=true][data-v=absent]{background:var(--bad);color:#fff}
+.seg button[aria-pressed=true][data-v=excused]{background:var(--info);color:#fff}
+[data-theme=dark] .seg button[aria-pressed=true]{color:#0d1620}
+.play{width:30px;height:30px;border-radius:50%;border:1px solid var(--border-strong);background:var(--surface);display:grid;place-items:center;padding:0;flex:none;color:var(--text)}
+.play svg{width:13px;height:13px}
+.play:disabled{opacity:.35;cursor:default}
+.summary-bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+
+/* Sticky action bar */
+.actionbar{position:fixed;left:0;right:0;bottom:0;z-index:15;background:color-mix(in srgb,var(--surface) 92%,transparent);backdrop-filter:blur(8px);border-top:1px solid var(--border)}
+.actionbar .inner{max-width:1180px;margin:0 auto;padding:12px 16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+
+/* Steps */
+.steps{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;counter-reset:step}
+.steps span{font-size:13px;color:var(--muted);display:flex;align-items:center;gap:6px}
+.steps span::before{counter-increment:step;content:counter(step);width:20px;height:20px;border-radius:50%;display:grid;place-items:center;background:var(--surface-2);border:1px solid var(--border-strong);font-size:11px;font-weight:700}
+.steps span.done::before{content:"✓";background:var(--primary);color:var(--primary-ink);border-color:var(--primary)}
+.steps span+span::after{content:none}
+
+/* Dialogs */
+dialog{border:0;border-radius:18px;padding:0;max-width:min(680px,calc(100vw - 24px));width:100%;background:var(--surface);color:var(--text);box-shadow:0 20px 60px rgba(0,0,0,.35)}
+dialog::backdrop{background:rgba(8,18,28,.55);backdrop-filter:blur(2px)}
+dialog .dhead{padding:18px 22px 0;display:flex;align-items:center;gap:10px}
+dialog .dhead h2{font-size:19px;flex:1}
+dialog .dbody{padding:16px 22px;max-height:calc(100vh - 180px);overflow:auto}
+dialog .dfoot{padding:14px 22px 18px;display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;border-top:1px solid var(--border)}
+dialog.narrow{max-width:min(460px,calc(100vw - 24px))}
+.face-preview{width:120px;height:120px;border-radius:12px;object-fit:cover;background:#0b1620;flex:none}
+.suggest{display:flex;flex-direction:column;gap:6px}
+.suggest button{display:flex;justify-content:space-between;gap:10px;text-align:left;padding:9px 12px;border-radius:10px;border:1px solid var(--border-strong);background:var(--surface)}
+.suggest button:hover{border-color:var(--primary);background:var(--primary-soft)}
+
+/* Toasts */
+#toasts{position:fixed;right:16px;bottom:84px;z-index:100;display:flex;flex-direction:column;gap:8px;max-width:min(420px,calc(100vw - 32px))}
+.toast{background:var(--text);color:var(--bg);padding:11px 14px;border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.25);font-weight:550;animation:pop .18s ease-out}
+.toast.error{background:var(--bad);color:#fff}
+.toast.success{background:var(--good);color:#fff}
+[data-theme=dark] .toast.success{color:#0d1620}
+@keyframes pop{from{transform:translateY(8px);opacity:0}}
+.banner{display:flex;gap:10px;align-items:center;padding:12px 14px;border-radius:12px;background:var(--warn-soft);color:var(--warn);font-weight:550;margin-bottom:16px;flex-wrap:wrap}
+.banner.info{background:var(--info-soft);color:var(--info)}
+.loading{display:inline-block;width:14px;height:14px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .8s linear infinite;vertical-align:-2px}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (max-width:640px){
+  .bar{gap:8px;padding:8px 12px}.brand{font-size:16px}
+  nav{order:3;width:100%;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  nav button{padding:7px 11px;white-space:nowrap}
+  main{margin-top:16px;padding:0 12px}
+  .card{padding:16px}
+  .rrow{flex-wrap:wrap}.rrow .who{min-width:160px}.rrow .seg{margin-left:40px}
+  #barSummary{display:none}.actionbar .btn{flex:1;justify-content:center}
+  #toasts{bottom:76px;right:12px}
+  .toolbar input[type=search],.toolbar select{max-width:none;flex:1 1 140px}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+@media print{header,.actionbar,#toasts,.no-print{display:none!important}main{margin:0}.card{box-shadow:none}}
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <div class="brand">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0f766e"/><circle cx="16" cy="13" r="5" fill="none" stroke="#fff" stroke-width="2.2"/><path d="M7 26c1.6-4.2 5-6 9-6s7.4 1.8 9 6" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/><path d="M5 9V5h4M27 9V5h-4" fill="none" stroke="#2dd4bf" stroke-width="2.2" stroke-linecap="round"/></svg>
+      Class Attendance
+    </div>
+    <nav aria-label="Workspace">
+      <button data-tab="dashboard">Dashboard</button>
+      <button data-tab="lecture">Take attendance</button>
+      <button data-tab="students">Students</button>
+      <button data-tab="data">Data &amp; settings</button>
+    </nav>
+    <button class="icon-btn" id="themeToggle" title="Toggle dark mode" aria-label="Toggle dark mode">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+    </button>
+  </div>
+</header>
+
+<main>
+<!-- DASHBOARD -->
+<section id="dashboard" aria-labelledby="dashTitle">
+  <div class="page-head">
+    <div><h2 id="dashTitle">Attendance dashboard</h2><p>Overview of lectures and students who are falling behind.</p></div>
+    <div class="row">
+      <select id="courseFilter" aria-label="Course filter"></select>
+      <button class="btn secondary" id="exportSummary">Export summary CSV</button>
+      <button class="btn secondary" id="export">Export records CSV</button>
+    </div>
+  </div>
+  <div id="backupBanner" class="banner" hidden><span>You have not made a backup recently. Your data lives only in this browser.</span><span class="spacer"></span><button class="btn small" data-goto="data">Back up now</button></div>
+  <div id="metrics" class="metrics"></div>
+  <div class="cols">
+    <div class="card">
+      <div class="row" style="margin-bottom:6px"><h3 style="margin:0">Attendance per lecture</h3><span class="spacer"></span><small id="chartNote"></small></div>
+      <div class="chart" id="trend"></div>
+    </div>
+    <div class="card">
+      <h3>Students below <span class="thresholdText">80%</span></h3>
+      <div id="atRisk"></div>
+    </div>
+  </div>
+  <div class="card" style="margin-top:16px">
+    <div class="toolbar"><h3 style="margin:0">Student attendance</h3><span class="spacer"></span><input type="search" id="dashSearch" placeholder="Search name or matric" aria-label="Search students"></div>
+    <div class="table-wrap"><table><thead><tr>
+      <th><button data-sort="name">Student</button></th><th>Course</th>
+      <th class="num"><button data-sort="present">Present</button></th><th class="num"><button data-sort="absent">Absent</button></th><th class="num">Excused</th>
+      <th><button data-sort="rate">Rate ↑</button></th></tr></thead><tbody id="studentRows"></tbody></table></div>
+  </div>
+  <div class="card" style="margin-top:16px">
+    <h3>Lecture history</h3>
+    <div class="table-wrap"><table><thead><tr><th>Course</th><th>Lecture slot</th><th class="num">Present</th><th class="num">Absent</th><th class="num">Excused</th><th>Rate</th><th class="no-print"><span class="sr-only">Actions</span></th></tr></thead><tbody id="sessionRows"></tbody></table></div>
+  </div>
+</section>
+
+<!-- LECTURE -->
+<section id="lecture" hidden aria-labelledby="lecTitle">
+  <div class="page-head">
+    <div><h2 id="lecTitle">Take attendance</h2><p>Snap the class, check the suggested matches, then confirm the roster.</p></div>
+  </div>
+  <div class="steps" id="lectureSteps"><span data-step="1">Choose course &amp; slot</span><span data-step="2">Add classroom photo(s)</span><span data-step="3">Review faces &amp; roster</span><span data-step="4">Save</span></div>
+  <div class="card" style="margin-bottom:16px">
+    <div class="fields">
+      <label class="field"><span>Course</span><select id="lectureCourse" required></select></label>
+      <label class="field"><span>Lecture slot</span><input type="datetime-local" id="slot" required></label>
+      <label class="field"><span>Note (optional)</span><input type="text" id="sessionNote" maxlength="200" placeholder="e.g. Lab 2, replacement class"></label>
+    </div>
+    <p id="existingNote" class="banner info" style="margin:12px 0 0" hidden></p>
+  </div>
+  <div class="cols">
+    <div class="card stack">
+      <div class="row">
+        <h3 style="margin:0">Classroom photos</h3><span class="spacer"></span>
+        <button class="btn secondary" id="lectureCamera" type="button">Open camera</button>
+        <button class="btn" id="lectureSnap" type="button" hidden>Capture</button>
+        <label class="btn secondary" for="lectureFile" tabindex="0">Upload photo</label>
+        <input id="lectureFile" type="file" accept="image/*" multiple class="sr-only">
+      </div>
+      <div class="media" id="lectureVideoWrap" hidden><video id="lectureVideo" autoplay playsinline muted></video></div>
+      <div id="lectureDrop" class="dropzone">Drop classroom photos here, or use the buttons above.<br><small>Large class? Take 2–3 photos from different angles; matches are combined.</small></div>
+      <div id="photoArea" hidden>
+        <div class="media"><div class="photo-stage" id="photoStage"><img id="photoImg" alt="Classroom photo with detected faces"></div></div>
+        <div class="legend"><span><i style="border-color:#34d399"></i>Auto match</span><span><i style="border-color:#60a5fa"></i>Assigned by you</span><span><i style="border-color:#fbbf24"></i>Needs review (click it)</span><span><i style="border-color:#94a3b8;border-style:dashed"></i>Ignored</span></div>
+        <div class="row" style="margin-top:10px"><div class="thumbs" id="photoThumbs"></div></div>
+      </div>
+      <p id="scanSummary" class="muted"></p>
+    </div>
+    <div class="card">
+      <div class="row" style="margin-bottom:10px"><h3 style="margin:0">Roster</h3><span class="spacer"></span>
+        <button class="btn ghost small" id="allPresent" type="button">All present</button>
+        <button class="btn ghost small" id="allAbsent" type="button">All absent</button>
+      </div>
+      <div class="summary-bar" id="rosterSummary"></div>
+      <input type="search" id="rosterSearch" placeholder="Search roster" aria-label="Search roster" style="margin-bottom:10px">
+      <div class="roster" id="review"></div>
+    </div>
+  </div>
+</section>
+
+<!-- STUDENTS -->
+<section id="students" hidden aria-labelledby="stuTitle">
+  <div class="page-head">
+    <div><h2 id="stuTitle">Students</h2><p>Enroll students, add face samples, and manage course rosters.</p></div>
+    <div class="row">
+      <button class="btn secondary" id="importRoster">Import roster CSV</button>
+      <button class="btn" id="newStudent">+ Enroll student</button>
+    </div>
+  </div>
+  <div class="toolbar">
+    <input type="search" id="studentSearch" placeholder="Search name or matric" aria-label="Search students">
+    <select id="studentCourse" aria-label="Filter by course"></select>
+    <select id="studentState" aria-label="Filter by face status"><option value="">All students</option><option value="pending">Face pending</option><option value="ready">Face enrolled</option></select>
+    <span class="spacer"></span><small id="studentCount"></small>
+  </div>
+  <div id="pendingBanner" class="banner" hidden></div>
+  <div class="people" id="roster"></div>
+</section>
+
+<!-- DATA -->
+<section id="data" hidden aria-labelledby="dataTitle">
+  <div class="page-head"><div><h2 id="dataTitle">Data &amp; settings</h2><p>Everything is stored only in this browser on this device.</p></div></div>
+  <div class="cols">
+    <div class="stack">
+      <div class="card stack">
+        <h3 style="margin:0">Backup &amp; restore</h3>
+        <p class="muted">Download a backup file to keep your data safe or move it to another computer. The file contains face templates and voice clips, so store it securely and delete it when no longer needed.</p>
+        <p id="lastBackup" class="muted"></p>
+        <div class="row">
+          <button class="btn" id="backup">Download backup</button>
+          <label class="btn secondary" for="restoreFile" tabindex="0">Restore from backup…</label>
+          <input type="file" id="restoreFile" accept="application/json,.json" class="sr-only">
+        </div>
+      </div>
+      <div class="card stack">
+        <h3 style="margin:0">Storage</h3>
+        <p id="storageInfo" class="muted">Checking storage…</p>
+        <div class="row"><button class="btn secondary" id="persist">Keep data even when disk space is low</button></div>
+      </div>
+      <div class="card stack" style="border-color:color-mix(in srgb,var(--bad) 40%,var(--border))">
+        <h3 style="margin:0;color:var(--bad)">Delete data</h3>
+        <p class="muted">Remove all students, face templates, voice clips and attendance records from this browser.</p>
+        <div class="row"><button class="btn danger-outline" id="wipe">Delete all data…</button></div>
+      </div>
+    </div>
+    <div class="card stack">
+      <h3 style="margin:0">Settings</h3>
+      <label class="field"><span>Low-attendance warning below (%)</span><input type="number" id="setThreshold" min="1" max="100" step="1"></label>
+      <label class="field"><span>Face match strictness</span>
+        <select id="setStrict"><option value="0.45">Strict (fewer suggestions, fewer mistakes)</option><option value="0.50">Balanced (recommended)</option><option value="0.55">Lenient (more suggestions, check carefully)</option></select></label>
+      <label class="check"><input type="checkbox" id="setExcused"><span>Leave excused absences (e.g. medical certificate) out of the attendance rate</span></label>
+      <p class="muted" style="font-size:13px">Suggested matches always need your confirmation. A face is only suggested when it is clearly closer to one student than to anyone else, and never when two faces in one photo point to the same student.</p>
+      <div class="row"><button class="btn secondary" id="resetSettings">Reset to defaults</button></div>
+    </div>
+  </div>
+</section>
+</main>
+
+<div class="actionbar" id="lectureBar" hidden>
+  <div class="inner">
+    <div id="barSummary" class="muted"></div><span class="spacer"></span>
+    <button class="btn secondary" id="resetLecture" type="button">Start over</button>
+    <button class="btn" id="saveAttendance" type="button">Save attendance</button>
+  </div>
+</div>
+
+<!-- Student dialog -->
+<dialog id="studentDialog" aria-labelledby="sdTitle">
+  <form method="dialog" id="enrollForm" novalidate>
+    <div class="dhead"><h2 id="sdTitle">Enroll student</h2><button class="btn ghost small" type="button" data-close aria-label="Close">✕</button></div>
+    <div class="dbody stack">
+      <div class="fields">
+        <label class="field"><span>Course code</span><input type="text" name="course" required maxlength="40" placeholder="SCSE2133" list="courseList" autocomplete="off"></label>
+        <label class="field"><span>Matric number</span><input type="text" name="matric" required maxlength="40" autocomplete="off"></label>
+      </div>
+      <label class="field"><span>Full name</span><input type="text" name="studentName" required maxlength="120" autocomplete="off"></label>
+      <label class="check"><input type="checkbox" name="consent"><span>The student agrees to store a face template and spoken name on this device. <small>Required before capturing a face or recording.</small></span></label>
+      <div>
+        <div class="row" style="margin-bottom:8px"><b>Face samples</b><small id="sampleHint">Add 2–3 photos (e.g. with and without glasses) for better recognition.</small></div>
+        <div class="thumbs" id="sampleThumbs"></div>
+        <div class="row" style="margin-top:10px">
+          <button class="btn secondary" type="button" id="enrollCamera">Open camera</button>
+          <button class="btn" type="button" id="enrollSnap" hidden>Capture face</button>
+          <label class="btn secondary" for="enrollFile" tabindex="0">Upload photo</label>
+          <input id="enrollFile" type="file" accept="image/*" multiple class="sr-only">
+        </div>
+        <div class="media" id="enrollVideoWrap" style="margin-top:10px" hidden><video id="enrollVideo" autoplay playsinline muted></video></div>
+      </div>
+      <div>
+        <div class="row" style="margin-bottom:8px"><b>Spoken name</b><small>Helps you pronounce names when reviewing the roster.</small></div>
+        <div class="row">
+          <button class="btn secondary" type="button" id="record">Record spoken name</button>
+          <audio id="voice" controls hidden></audio>
+          <button class="btn ghost small" type="button" id="clearVoice" hidden>Remove</button>
+        </div>
+      </div>
+      <p id="dialogStatus" class="muted" role="status" aria-live="polite"></p>
+    </div>
+    <div class="dfoot"><button class="btn secondary" type="button" data-close>Cancel</button><button class="btn" id="saveStudent" type="submit" value="save">Save student</button></div>
+  </form>
+</dialog>
+<datalist id="courseList"></datalist>
+
+<!-- Face assign dialog -->
+<dialog id="faceDialog" class="narrow" aria-labelledby="fdTitle">
+  <div class="dhead"><h2 id="fdTitle">Who is this?</h2><button class="btn ghost small" id="fdClose" aria-label="Close">✕</button></div>
+  <div class="dbody stack">
+    <div class="row" style="align-items:flex-start"><canvas id="facePreview" class="face-preview" width="240" height="240"></canvas><div id="faceInfo" class="muted" style="flex:1"></div></div>
+    <div><b>Closest matches</b><div class="suggest" id="faceSuggest" style="margin-top:6px"></div></div>
+    <label class="field"><span>Or pick from roster</span><select id="facePick"></select></label>
+  </div>
+  <div class="dfoot"><button class="btn ghost" id="faceIgnore">Not a student</button><button class="btn secondary" id="faceClear">Clear</button><button class="btn" id="faceAssign">Assign</button></div>
+</dialog>
+
+<!-- Import dialog -->
+<dialog id="importDialog" aria-labelledby="idTitle">
+  <div class="dhead"><h2 id="idTitle">Import roster from CSV</h2><button class="btn ghost small" data-close aria-label="Close">✕</button></div>
+  <div class="dbody stack">
+    <p class="muted">Use a CSV with columns for <b>matric</b> and <b>name</b> (and optionally <b>course</b>). Students are added with “face pending”; capture their faces later. Existing students are skipped.</p>
+    <label class="field"><span>Course code (used when the file has no course column)</span><input type="text" id="importCourse" maxlength="40" placeholder="SCSE2133" list="courseList"></label>
+    <label class="field"><span>CSV file</span><input type="file" id="importFile" accept=".csv,text/csv"></label>
+    <div id="importPreview"></div>
+  </div>
+  <div class="dfoot"><button class="btn secondary" data-close>Cancel</button><button class="btn" id="importGo" disabled>Import</button></div>
+</dialog>
+
+<!-- Confirm dialog -->
+<dialog id="confirmDialog" class="narrow" aria-labelledby="cdTitle">
+  <div class="dhead"><h2 id="cdTitle"></h2></div>
+  <div class="dbody stack"><p id="cdText"></p><label class="field" id="cdTypeWrap" hidden><span id="cdTypeLabel"></span><input type="text" id="cdType" autocomplete="off"></label></div>
+  <div class="dfoot" id="cdButtons"></div>
+</dialog>
+
+<div id="toasts" role="status" aria-live="polite"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js" defer></script>
+<script type="module">
+const $ = id => document.getElementById(id);
+const el = (tag, props = {}, ...children) => {
+  const node = Object.assign(document.createElement(tag), props);
+  for (const child of children) if (child != null && child !== false) node.append(child);
+  return node;
+};
+const ICON_PLAY = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg>';
+
+/* ---------- Toasts & dialogs ---------- */
+function toast(message, kind = '') {
+  const node = el('div', {className: `toast ${kind}`, textContent: message});
+  $('toasts').append(node);
+  setTimeout(() => node.remove(), kind === 'error' ? 7000 : 4000);
+}
+const status = message => message && toast(message);
+const fail = message => toast(message, 'error');
+
+function ask({title, text, ok = 'Confirm', danger = false, cancel = 'Cancel', typeToConfirm, choices}) {
+  return new Promise(resolve => {
+    const dialog = $('confirmDialog');
+    $('cdTitle').textContent = title;
+    $('cdText').textContent = text;
+    $('cdTypeWrap').hidden = !typeToConfirm;
+    $('cdType').value = '';
+    if (typeToConfirm) $('cdTypeLabel').textContent = `Type ${typeToConfirm} to confirm`;
+    const buttons = $('cdButtons');
+    buttons.replaceChildren();
+    const done = value => { dialog.close(); resolve(value); };
+    buttons.append(el('button', {className: 'btn secondary', textContent: cancel, onclick: () => done(false)}));
+    for (const choice of choices ?? [{label: ok, value: true, danger}]) {
+      const button = el('button', {className: `btn ${choice.danger ? 'danger' : ''} ${choice.secondary ? 'secondary' : ''}`, textContent: choice.label, onclick: () => {
+        if (typeToConfirm && $('cdType').value.trim() !== typeToConfirm) { $('cdType').focus(); return; }
+        done(choice.value);
+      }});
+      buttons.append(button);
+    }
+    dialog.oncancel = () => resolve(false);
+    dialog.showModal();
+  });
+}
+
+/* ---------- Settings ---------- */
+const DEFAULTS = {threshold: 80, distance: 0.50, margin: 0.06, excludeExcused: true, theme: null, lastBackup: null};
+let settings = {...DEFAULTS, ...JSON.parse(localStorage.getItem('class-attendance-settings') || '{}')};
+const saveSettings = () => localStorage.setItem('class-attendance-settings', JSON.stringify(settings));
+function applyTheme() {
+  const dark = settings.theme ? settings.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+}
+applyTheme();
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
+$('themeToggle').onclick = () => { settings.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; saveSettings(); applyTheme(); };
+
+/* ---------- Storage (IndexedDB v2, migrates v1 in place) ---------- */
+const DB_VERSION = 2;
+const db = await new Promise((resolve, reject) => {
+  const request = indexedDB.open('class-attendance', DB_VERSION);
+  request.onupgradeneeded = event => {
+    const database = request.result, tx = request.transaction;
+    if (event.oldVersion < 1) {
+      database.createObjectStore('students', {keyPath: ['course', 'matric']});
+      database.createObjectStore('sessions', {keyPath: ['course', 'slot']});
+    }
+    if (event.oldVersion < 2) {
+      tx.objectStore('students').openCursor().onsuccess = e => {
+        const cursor = e.target.result;
+        if (!cursor) return;
+        const s = cursor.value;
+        s.descriptors ??= s.descriptor ? [Array.from(s.descriptor)] : [];
+        s.voice ??= null;
+        s.consentAt ??= s.descriptors.length || s.voice ? 'before-v2' : null;
+        cursor.update(s);
+        cursor.continue();
+      };
+      tx.objectStore('sessions').openCursor().onsuccess = e => {
+        const cursor = e.target.result;
+        if (!cursor) return;
+        const s = cursor.value;
+        s.roll = s.roll.map(row => ({...row, status: row.status ?? (row.present ? 'present' : 'absent')}));
+        cursor.update(s);
+        cursor.continue();
+      };
+    }
+  };
+  request.onblocked = () => fail('Close other tabs running Class Attendance so the database can be upgraded.');
+  request.onsuccess = () => resolve(request.result);
+  request.onerror = () => reject(request.error);
+}).catch(error => { fail(`Storage unavailable. ${error.message}`); throw error; });
+db.onversionchange = () => { db.close(); fail('A newer version opened in another tab. Reload this page.'); };
+
+function tx(stores, mode, work) {
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction(stores, mode);
+    let result;
+    Promise.resolve(work(transaction, value => { result = value; })).catch(reject);
+    transaction.oncomplete = () => resolve(result);
+    transaction.onabort = () => reject(transaction.error ?? new Error('Storage transaction was interrupted.'));
+  });
+}
+function storage(store, action, value) {
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction(store, action === 'getAll' ? 'readonly' : 'readwrite');
+    const request = transaction.objectStore(store)[action](value);
+    transaction.oncomplete = () => resolve(request.result);
+    transaction.onabort = () => reject(request.error ?? transaction.error ?? new Error('Storage transaction was interrupted.'));
+  });
+}
+
+/* ---------- State ---------- */
+let students = [], sessions = [], activeTab, camera, recorder, modelLoad;
+let photoBusy = false, audioBusy = false, writing = false;
+const MAX_SAMPLES = 5;
+const key = s => `${s.course}\u0000${s.matric}`;
+const hasFace = s => s.descriptors?.length > 0;
+const handle = (element, event, action) => element.addEventListener(event, async e => {
+  try { await action(e); } catch (error) { console.error(error); fail(error.message); }
+});
+const pct = (n, d) => d ? Math.round(100 * n / d) : null;
+const pctText = v => v == null ? '—' : `${v}%`;
+const fmtSlot = slot => {
+  const d = new Date(slot);
+  return isNaN(d) ? slot.replace('T', ' ') : d.toLocaleString(undefined, {weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'});
+};
+const initials = name => name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?';
+const statusOf = row => row.status ?? (row.present ? 'present' : 'absent');
+function tally(rows) {
+  const t = {present: 0, absent: 0, excused: 0};
+  for (const row of rows) t[statusOf(row)]++;
+  t.total = rows.length;
+  t.rate = pct(t.present, settings.excludeExcused ? t.present + t.absent : t.total);
+  return t;
+}
+
+function options(select, values, placeholder) {
+  const current = select.value;
+  select.replaceChildren(...(placeholder != null ? [new Option(placeholder, '')] : []), ...values.map(v => new Option(v, v)));
+  if (values.includes(current)) select.value = current;
+}
+
+async function refresh() {
+  [students, sessions] = await Promise.all([storage('students', 'getAll'), storage('sessions', 'getAll')]);
+  for (const s of students) s.descriptors ??= s.descriptor ? [s.descriptor] : [];
+  const courses = [...new Set([...students, ...sessions].map(e => e.course))].sort();
+  options($('courseFilter'), courses, 'All courses');
+  options($('studentCourse'), courses, 'All courses');
+  options($('lectureCourse'), [...new Set(students.map(s => s.course))].sort(), 'Select course');
+  $('courseList').replaceChildren(...courses.map(c => new Option(c)));
+  renderStudents();
+  dashboard();
+}
+
+/* ---------- Dashboard ---------- */
+let sortBy = 'rate', sortDir = 1;
+const filteredSessions = () => sessions.filter(s => !$('courseFilter').value || s.course === $('courseFilter').value);
+
+function studentStats(history) {
+  const filter = $('courseFilter').value;
+  return students.filter(s => !filter || s.course === filter).map(student => {
+    const marks = history.filter(h => h.course === student.course).flatMap(h => h.roll.filter(r => r.matric === student.matric));
+    return {student, ...tally(marks)};
+  });
+}
+
+function rateBar(rate) {
+  const low = rate != null && rate < settings.threshold;
+  const wrap = el('div', {className: `rate${low ? ' low' : ''}`});
+  const track = el('div', {className: 'track'}, el('div', {className: 'fill', style: `width:${rate ?? 0}%`}));
+  wrap.append(track, el('span', {textContent: pctText(rate)}));
+  if (low) wrap.title = `Below ${settings.threshold}%`;
+  return wrap;
+}
+
+function dashboard() {
+  document.querySelectorAll('.thresholdText').forEach(n => n.textContent = `${settings.threshold}%`);
+  const history = filteredSessions().sort((a, b) => a.slot.localeCompare(b.slot));
+  const stats = studentStats(history);
+  const all = tally(history.flatMap(h => h.roll));
+  const risky = stats.filter(s => s.rate != null && s.rate < settings.threshold).sort((a, b) => a.rate - b.rate);
+  const pending = stats.filter(s => !hasFace(s.student)).length;
+
+  const metrics = [
+    ['Students', stats.length, pending ? `${pending} face pending` : 'All faces enrolled'],
+    ['Lectures recorded', history.length, history.length ? `Last: ${fmtSlot(history.at(-1).slot)}` : 'None yet'],
+    ['Overall attendance', pctText(all.rate), `${all.present} present of ${settings.excludeExcused ? all.present + all.absent : all.total} marks`],
+    ['Below ' + settings.threshold + '%', risky.length, risky.length ? 'Need follow-up' : 'Everyone on track', risky.length > 0]
+  ];
+  $('metrics').replaceChildren(...metrics.map(([label, value, hint, alert]) =>
+    el('div', {className: `card metric${alert ? ' alert' : ''}`}, el('div', {className: 'label', textContent: label}), el('div', {className: 'value', textContent: value}), el('div', {className: 'hint', textContent: hint}))));
+
+  // Trend chart
+  drawTrend(history);
+
+  // At-risk list
+  const atRisk = $('atRisk');
+  atRisk.replaceChildren();
+  if (!risky.length) atRisk.append(el('p', {className: 'muted', textContent: history.length ? 'No students below the threshold. 🎉' : 'Save a lecture to see who needs follow-up.'}));
+  for (const r of risky.slice(0, 8)) {
+    atRisk.append(el('div', {className: 'row', style: 'padding:6px 0;border-bottom:1px solid var(--border)'},
+      el('div', {style: 'flex:1;min-width:0'}, el('b', {textContent: r.student.name}), el('small', {textContent: ` ${r.student.matric} · ${r.student.course} · absent ${r.absent}×`})),
+      el('span', {className: 'chip bad', textContent: `⚠ ${pctText(r.rate)}`})));
+  }
+  if (risky.length > 8) atRisk.append(el('p', {className: 'muted', style: 'margin-top:8px', textContent: `+${risky.length - 8} more in the table below.`}));
+
+  // Student table
+  const q = $('dashSearch').value.trim().toLowerCase();
+  const rows = stats.filter(s => !q || `${s.student.name} ${s.student.matric}`.toLowerCase().includes(q)).sort((a, b) => {
+    const va = sortBy === 'name' ? a.student.name : a[sortBy] ?? -1, vb = sortBy === 'name' ? b.student.name : b[sortBy] ?? -1;
+    return (typeof va === 'string' ? va.localeCompare(vb) : va - vb) * sortDir;
+  });
+  const body = $('studentRows');
+  body.replaceChildren();
+  for (const r of rows) {
+    const tr = body.insertRow();
+    const nameCell = tr.insertCell();
+    nameCell.append(el('b', {textContent: r.student.name}), el('br'), el('small', {textContent: r.student.matric}));
+    if (r.rate != null && r.rate < settings.threshold) nameCell.append(' ', el('span', {className: 'chip bad', textContent: '⚠ Low'}));
+    tr.insertCell().textContent = r.student.course;
+    for (const k of ['present', 'absent', 'excused']) Object.assign(tr.insertCell(), {className: 'num', textContent: r[k]});
+    tr.insertCell().append(rateBar(r.rate));
+  }
+  if (!rows.length) { const c = body.insertRow().insertCell(); c.colSpan = 6; c.className = 'empty'; c.textContent = students.length ? 'No students match.' : 'No students enrolled yet.'; }
+
+  // Session table
+  const sbody = $('sessionRows');
+  sbody.replaceChildren();
+  for (const session of [...history].reverse()) {
+    const t = tally(session.roll);
+    const tr = sbody.insertRow();
+    tr.insertCell().textContent = session.course;
+    const slotCell = tr.insertCell();
+    slotCell.append(fmtSlot(session.slot));
+    if (session.note) slotCell.append(el('br'), el('small', {textContent: session.note}));
+    for (const k of ['present', 'absent', 'excused']) Object.assign(tr.insertCell(), {className: 'num', textContent: t[k]});
+    tr.insertCell().append(rateBar(t.rate));
+    const actions = tr.insertCell();
+    actions.className = 'no-print';
+    actions.append(
+      el('button', {className: 'btn ghost small', textContent: 'Edit', onclick: () => openSession(session)}),
+      el('button', {className: 'btn ghost small', textContent: 'Delete', style: 'color:var(--bad)', onclick: () => deleteSession(session).catch(e => fail(e.message))}));
+  }
+  if (!history.length) { const c = sbody.insertRow().insertCell(); c.colSpan = 7; c.className = 'empty'; c.textContent = 'No attendance saved yet. Go to “Take attendance” to record your first lecture.'; }
+
+  $('export').disabled = $('exportSummary').disabled = !history.length;
+  const stale = !settings.lastBackup || Date.now() - settings.lastBackup > 14 * 864e5;
+  $('backupBanner').hidden = !(stale && (students.length || sessions.length));
+}
+
+function drawTrend(history) {
+  const box = $('trend');
+  box.replaceChildren();
+  const data = history.slice(-24).map(h => ({session: h, ...tally(h.roll)})).filter(d => d.rate != null);
+  $('chartNote').textContent = history.length > 24 ? 'Last 24 lectures' : '';
+  if (!data.length) { box.append(el('p', {className: 'empty', textContent: 'No lectures yet.'})); return; }
+  const W = 600, H = 200, L = 34, R = 8, T = 10, B = 24;
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.setAttribute('role', 'img');
+  svg.setAttribute('aria-label', `Attendance rate for the last ${data.length} lectures`);
+  const y = v => T + (H - T - B) * (1 - v / 100);
+  const mk = (tag, attrs, parent = svg) => { const n = document.createElementNS(ns, tag); for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v); parent.append(n); return n; };
+  const grid = mk('g', {class: 'grid'});
+  const axis = mk('g', {class: 'axis'});
+  for (const v of [0, 50, 100]) {
+    mk('line', {x1: L, x2: W - R, y1: y(v), y2: y(v)}, grid);
+    mk('text', {x: L - 6, y: y(v) + 4, 'text-anchor': 'end'}, axis).textContent = `${v}%`;
+  }
+  const step = (W - L - R) / data.length;
+  const bw = Math.max(4, Math.min(36, step - 4));
+  const tip = el('div', {className: 'tooltip', hidden: true});
+  data.forEach((d, i) => {
+    const x = L + i * step + (step - bw) / 2;
+    const h = Math.max(1, y(0) - y(d.rate));
+    const r = Math.min(4, bw / 2, h);
+    // rounded top, square baseline
+    const path = `M${x},${y(0)} V${y(d.rate) + r} Q${x},${y(d.rate)} ${x + r},${y(d.rate)} H${x + bw - r} Q${x + bw},${y(d.rate)} ${x + bw},${y(d.rate) + r} V${y(0)} Z`;
+    const bar = mk('path', {d: path, class: 'bar', fill: 'var(--primary)'});
+    const hit = mk('rect', {x: L + i * step, y: T, width: step, height: H - T - B, fill: 'transparent', tabindex: 0});
+    const show = () => {
+      bar.setAttribute('fill', 'color-mix(in srgb, var(--primary) 70%, var(--text))');
+      tip.hidden = false;
+      tip.textContent = `${d.session.course} · ${fmtSlot(d.session.slot)} — ${d.rate}% (${d.present}/${settings.excludeExcused ? d.present + d.absent : d.total})`;
+      const rect = svg.getBoundingClientRect();
+      tip.style.left = `${((x + bw / 2) / W) * rect.width}px`;
+      tip.style.top = `${(y(d.rate) / H) * rect.height}px`;
+    };
+    const hide = () => { bar.setAttribute('fill', 'var(--primary)'); tip.hidden = true; };
+    hit.addEventListener('mouseenter', show); hit.addEventListener('focus', show);
+    hit.addEventListener('mouseleave', hide); hit.addEventListener('blur', hide);
+    hit.addEventListener('click', () => openSession(d.session));
+  });
+  const ty = y(settings.threshold);
+  mk('line', {x1: L, x2: W - R, y1: ty, y2: ty, class: 'threshold'});
+  mk('text', {x: W - R, y: ty - 4, 'text-anchor': 'end', class: 'threshold-label'}).textContent = `${settings.threshold}% target`;
+  if (data.length <= 12) data.forEach((d, i) => {
+    const dt = new Date(d.session.slot);
+    mk('text', {x: L + i * step + step / 2, y: H - 6, 'text-anchor': 'middle'}, axis).textContent = isNaN(dt) ? '' : dt.toLocaleDateString(undefined, {day: 'numeric', month: 'short'});
+  });
+  box.append(svg, tip);
+}
+
+for (const button of document.querySelectorAll('[data-sort]')) button.addEventListener('click', () => {
+  const k = button.dataset.sort;
+  sortDir = sortBy === k ? -sortDir : 1;
+  sortBy = k;
+  document.querySelectorAll('[data-sort]').forEach(b => b.textContent = b.textContent.replace(/ [↑↓]$/, ''));
+  button.textContent += sortDir > 0 ? ' ↑' : ' ↓';
+  dashboard();
+});
+$('courseFilter').addEventListener('change', dashboard);
+$('dashSearch').addEventListener('input', dashboard);
+
+async function deleteSession(session) {
+  if (!await ask({title: 'Delete lecture record?', text: `${session.course}, ${fmtSlot(session.slot)}. This removes the attendance for this slot and cannot be undone.`, ok: 'Delete', danger: true})) return;
+  await storage('sessions', 'delete', [session.course, session.slot]);
+  await refresh();
+  if (activeTab === 'lecture') loadLecture();
+  toast('Lecture record deleted.', 'success');
+}
+
+/* ---------- CSV ---------- */
+const csvCell = value => {
+  value = String(value ?? '');
+  const safe = /^[\s]*[=+\-@]|^[\t\r\n]/.test(value) ? `'${value}` : value;
+  return `"${safe.replaceAll('"', '""')}"`;
+};
+function download(name, content, type) {
+  const url = URL.createObjectURL(new Blob(content, {type}));
+  const link = el('a', {href: url, download: name});
+  document.body.append(link); link.click(); link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+const csvDownload = (name, rows) => download(name, ['﻿', rows.map(r => r.map(csvCell).join(',')).join('\r\n')], 'text/csv;charset=utf-8');
+const label = {present: 'Present', absent: 'Absent', excused: 'Excused'};
+const courseSuffix = () => $('courseFilter').value ? `-${$('courseFilter').value}` : '';
+
+$('export').addEventListener('click', () => {
+  const rows = [['Course', 'Lecture slot', 'Note', 'Matric number', 'Student name', 'Attendance'],
+    ...filteredSessions().sort((a, b) => a.slot.localeCompare(b.slot)).flatMap(s => s.roll.map(r => [s.course, s.slot, s.note ?? '', r.matric, r.name, label[statusOf(r)]]))];
+  csvDownload(`class-attendance${courseSuffix()}.csv`, rows);
+});
+$('exportSummary').addEventListener('click', () => {
+  const history = filteredSessions().sort((a, b) => a.course.localeCompare(b.course) || a.slot.localeCompare(b.slot));
+  const code = {present: 'P', absent: 'A', excused: 'E'};
+  const rows = [['Course', 'Matric number', 'Student name', ...history.map(h => `${h.course} ${h.slot.replace('T', ' ')}`), 'Present', 'Absent', 'Excused', 'Rate %', `Below ${settings.threshold}%`]];
+  for (const r of studentStats(history)) {
+    rows.push([r.student.course, r.student.matric, r.student.name,
+      ...history.map(h => { if (h.course !== r.student.course) return ''; const row = h.roll.find(x => x.matric === r.student.matric); return row ? code[statusOf(row)] : ''; }),
+      r.present, r.absent, r.excused, r.rate ?? '', r.rate != null && r.rate < settings.threshold ? 'YES' : '']);
+  }
+  csvDownload(`attendance-summary${courseSuffix()}.csv`, rows);
+});
+
+/* ---------- Camera & face models ---------- */
+function stopCamera() {
+  camera?.getTracks().forEach(t => t.stop());
+  camera = undefined;
+  for (const p of ['enroll', 'lecture']) { $(p + 'Video').srcObject = null; $(p + 'VideoWrap').hidden = true; $(p + 'Snap').hidden = true; $(p + 'Camera').hidden = false; }
+}
+async function openCamera(prefix, context) {
+  if (!navigator.mediaDevices?.getUserMedia) throw new Error('Open this app on localhost or HTTPS to use the camera.');
+  stopCamera();
+  const stream = await navigator.mediaDevices.getUserMedia({video: {width: {ideal: 1920}, height: {ideal: 1080}, facingMode: prefix === 'lecture' ? 'environment' : 'user'}, audio: false});
+  if (currentContext() !== context || camera) { stream.getTracks().forEach(t => t.stop()); return; }
+  camera = stream;
+  $(prefix + 'Video').srcObject = camera;
+  $(prefix + 'VideoWrap').hidden = false;
+  $(prefix + 'Snap').hidden = false;
+  $(prefix + 'Camera').hidden = true;
+}
+const currentContext = () => $('studentDialog').open ? 'enroll' : activeTab;
+
+function loadModels() {
+  if (!window.faceapi) return Promise.reject(new Error('Face recognition could not load. Check your internet connection and reload.'));
+  const weights = 'https://cdn.jsdelivr.net/gh/justadudewhohacks/face-api.js@0.22.2/weights';
+  modelLoad ??= Promise.all([
+    faceapi.nets.ssdMobilenetv1.loadFromUri(weights),
+    faceapi.nets.faceLandmark68Net.loadFromUri(weights),
+    faceapi.nets.faceRecognitionNet.loadFromUri(weights)
+  ]).catch(() => { modelLoad = undefined; throw new Error('Recognition models could not load. Check internet access and retry.'); });
+  return modelLoad;
+}
+async function detect(canvas, classroom) {
+  await loadModels();
+  const opts = new faceapi.SsdMobilenetv1Options({minConfidence: classroom ? 0.45 : 0.6, maxResults: 100});
+  return faceapi.detectAllFaces(canvas, opts).withFaceLandmarks().withFaceDescriptors();
+}
+async function toCanvas(source) {
+  let bitmap;
+  try {
+    const input = source instanceof Blob ? (bitmap = await createImageBitmap(source, {imageOrientation: 'from-image'})) : source;
+    const width = input.videoWidth ?? input.width, height = input.videoHeight ?? input.height;
+    if (!width || !height) throw new Error('Open the camera and wait for the live preview first.');
+    const scale = Math.min(1, 1920 / Math.max(width, height));
+    const canvas = el('canvas', {width: Math.round(width * scale), height: Math.round(height * scale)});
+    canvas.getContext('2d').drawImage(input, 0, 0, canvas.width, canvas.height);
+    return canvas;
+  } finally { bitmap?.close(); }
+}
+function cropFace(canvas, box, size = 160) {
+  const pad = Math.max(box.width, box.height) * 0.35;
+  const side = Math.max(box.width, box.height) + pad * 2;
+  const out = el('canvas', {width: size, height: size});
+  out.getContext('2d').drawImage(canvas, box.x + box.width / 2 - side / 2, box.y + box.height / 2 - side / 2, side, side, 0, 0, size, size);
+  return out;
+}
+const bestDistance = (descriptor, student) => Math.min(...student.descriptors.map(d => faceapi.euclideanDistance(descriptor, d)));
+
+/* ---------- Students tab ---------- */
+let voiceUrls = [];
+function playVoice(student, button) {
+  if (!student.voice) return;
+  const url = URL.createObjectURL(student.voice);
+  const audio = new Audio(url);
+  button?.setAttribute('aria-busy', 'true');
+  audio.onended = audio.onerror = () => { URL.revokeObjectURL(url); button?.removeAttribute('aria-busy'); };
+  audio.play().catch(() => URL.revokeObjectURL(url));
+}
+function playButton(student) {
+  const b = el('button', {className: 'play', type: 'button', title: student.voice ? `Play how ${student.name} says their name` : 'No spoken name recorded', disabled: !student.voice});
+  b.innerHTML = ICON_PLAY;
+  b.setAttribute('aria-label', `Play spoken name of ${student.name}`);
+  b.onclick = () => playVoice(student, b);
+  return b;
+}
+
+function renderStudents() {
+  const q = $('studentSearch').value.trim().toLowerCase();
+  const course = $('studentCourse').value, state = $('studentState').value;
+  const history = sessions;
+  const list = students.filter(s => (!course || s.course === course) && (!q || `${s.name} ${s.matric}`.toLowerCase().includes(q)) &&
+    (!state || (state === 'pending') !== hasFace(s))).sort((a, b) => a.course.localeCompare(b.course) || a.name.localeCompare(b.name));
+  const grid = $('roster');
+  grid.replaceChildren();
+  for (const s of list) {
+    const t = tally(history.filter(h => h.course === s.course).flatMap(h => h.roll.filter(r => r.matric === s.matric)));
+    const chips = el('div', {className: 'chips'},
+      hasFace(s) ? el('span', {className: 'chip good', textContent: `✓ ${s.descriptors.length} face sample${s.descriptors.length > 1 ? 's' : ''}`}) : el('span', {className: 'chip warn', textContent: '⚠ Face pending'}),
+      s.voice ? el('span', {className: 'chip', textContent: '🔊 Name recorded'}) : null,
+      t.rate != null ? el('span', {className: `chip ${t.rate < settings.threshold ? 'bad' : ''}`, textContent: `Attendance ${t.rate}%`}) : null);
+    const card = el('div', {className: 'card person'},
+      el('div', {className: 'avatar', textContent: initials(s.name), 'aria-hidden': 'true'}),
+      el('div', {className: 'info'},
+        el('div', {className: 'name', textContent: s.name}),
+        el('div', {className: 'meta', textContent: `${s.matric} · ${s.course}`}),
+        chips,
+        el('div', {className: 'actions'},
+          el('button', {className: 'btn secondary small', textContent: hasFace(s) ? 'Edit' : 'Capture face', onclick: () => openStudent(s)}),
+          el('button', {className: 'btn ghost small', textContent: 'Delete', style: 'color:var(--bad)', onclick: () => deleteStudent(s).catch(e => fail(e.message))}))),
+      playButton(s));
+    grid.append(card);
+  }
+  if (!list.length) grid.append(el('div', {className: 'card empty', style: 'grid-column:1/-1', textContent: students.length ? 'No students match these filters.' : 'No students yet. Enroll one, or import your class list from a CSV file.'}));
+  $('studentCount').textContent = `${list.length} of ${students.length} students`;
+  const pending = students.filter(s => !hasFace(s) && (!course || s.course === course)).length;
+  $('pendingBanner').hidden = !pending;
+  $('pendingBanner').textContent = `${pending} student${pending > 1 ? 's have' : ' has'} no face sample yet and can only be marked manually. Use “Capture face” on their card.`;
+}
+for (const id of ['studentSearch', 'studentCourse', 'studentState']) $(id).addEventListener('input', renderStudents);
+
+async function deleteStudent(s) {
+  if (!await ask({title: `Remove ${s.name}?`, text: `This deletes their face template and voice clip for ${s.course}. Past attendance records are kept for reporting.`, ok: 'Remove student', danger: true})) return;
+  await storage('students', 'delete', [s.course, s.matric]);
+  await refresh();
+  toast(`${s.name} removed.`, 'success');
+}
+
+/* ---------- Enrollment dialog ---------- */
+let editing = null, samples = [], voice = null, voiceChanged = false;
+// samples: [{descriptor:number[], thumb?:canvas, saved:boolean}]
+function openStudent(student = null) {
+  editing = student;
+  const form = $('enrollForm');
+  form.reset();
+  form.elements.course.value = student?.course ?? $('studentCourse').value ?? '';
+  form.elements.matric.value = student?.matric ?? '';
+  form.elements.studentName.value = student?.name ?? '';
+  form.elements.course.readOnly = form.elements.matric.readOnly = !!student;
+  form.elements.consent.checked = !!student?.consentAt;
+  samples = (student?.descriptors ?? []).map(d => ({descriptor: Array.from(d), saved: true}));
+  voice = student?.voice ?? null;
+  voiceChanged = false;
+  $('sdTitle').textContent = student ? `Edit ${student.name}` : 'Enroll student';
+  $('dialogStatus').textContent = '';
+  renderSamples();
+  renderVoice();
+  $('studentDialog').showModal();
+  (student ? form.elements.studentName : form.elements.course).focus();
+}
+function renderSamples() {
+  const wrap = $('sampleThumbs');
+  wrap.replaceChildren();
+  samples.forEach((s, i) => {
+    const t = el('div', {className: 'thumb'});
+    if (s.thumb) { const img = el('img', {alt: `Face sample ${i + 1}`, src: s.thumb.toDataURL('image/jpeg', .8)}); t.append(img); }
+    else t.append(el('span', {textContent: `Saved sample ${i + 1}`}));
+    t.append(el('button', {className: 'x', type: 'button', textContent: '×', title: 'Remove sample', 'aria-label': `Remove face sample ${i + 1}`, onclick: () => { samples.splice(i, 1); renderSamples(); }}));
+    wrap.append(t);
+  });
+  if (!samples.length) wrap.append(el('div', {className: 'thumb', textContent: 'No face yet'}));
+  $('sampleHint').textContent = samples.length >= MAX_SAMPLES ? `Maximum of ${MAX_SAMPLES} samples reached.` : 'Add 2–3 photos (e.g. with and without glasses) for better recognition.';
+}
+function renderVoice() {
+  const player = $('voice');
+  if (player.src) URL.revokeObjectURL(player.src);
+  player.removeAttribute('src');
+  if (voice) player.src = URL.createObjectURL(voice);
+  player.load();
+  player.hidden = $('clearVoice').hidden = !voice;
+}
+$('clearVoice').onclick = () => { voice = null; voiceChanged = true; renderVoice(); };
+
+async function addSample(source) {
+  if (photoBusy) return;
+  if (!$('enrollForm').elements.consent.checked) throw new Error('Confirm student consent before capturing a face.');
+  if (samples.length >= MAX_SAMPLES) throw new Error(`Up to ${MAX_SAMPLES} face samples per student.`);
+  photoBusy = true;
+  $('saveStudent').disabled = true;
+  $('dialogStatus').innerHTML = '<span class="loading"></span> Analyzing photo…';
+  try {
+    const canvas = await toCanvas(source);
+    stopCamera();
+    const faces = await detect(canvas, false);
+    if (faces.length !== 1) throw new Error(`Detected ${faces.length} faces. Use a photo with exactly one clear face.`);
+    const descriptor = Array.from(faces[0].descriptor);
+    if (samples.length) {
+      const d = Math.min(...samples.map(s => faceapi.euclideanDistance(descriptor, s.descriptor)));
+      if (d > 0.6 && !await ask({title: 'Different person?', text: 'This face does not look like the other samples for this student. Add it anyway?', ok: 'Add anyway'})) return;
+    }
+    samples.push({descriptor, thumb: cropFace(canvas, faces[0].detection.box), saved: false});
+    renderSamples();
+    $('dialogStatus').textContent = `Face sample ${samples.length} captured.`;
+  } finally {
+    if ($('dialogStatus').querySelector('.loading')) $('dialogStatus').textContent = '';
+    photoBusy = false;
+    $('saveStudent').disabled = false;
+  }
+}
+handle($('enrollCamera'), 'click', () => {
+  if (!$('enrollForm').elements.consent.checked) throw new Error('Confirm student consent before opening the camera.');
+  return openCamera('enroll', 'enroll');
+});
+handle($('enrollSnap'), 'click', () => addSample($('enrollVideo')));
+handle($('enrollFile'), 'change', async e => {
+  const files = [...e.target.files];
+  e.target.value = '';
+  for (const f of files) {
+    try { await addSample(f); } catch (error) { fail(`${f.name}: ${error.message}`); }
+  }
+});
+
+handle($('record'), 'click', async () => {
+  if (recorder?.state === 'recording') { recorder.stop(); return; }
+  if (audioBusy) return;
+  if (!$('enrollForm').elements.consent.checked) throw new Error('Confirm student consent before recording.');
+  if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) throw new Error('Microphone recording requires a supported browser on localhost or HTTPS.');
+  audioBusy = true;
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({audio: true});
+    if (!$('studentDialog').open) { stream.getTracks().forEach(t => t.stop()); audioBusy = false; return; }
+    const chunks = [];
+    const recording = new MediaRecorder(stream);
+    recorder = recording;
+    let timer;
+    recording.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+    recording.onstop = () => {
+      clearTimeout(timer);
+      stream.getTracks().forEach(t => t.stop());
+      audioBusy = false;
+      $('record').textContent = 'Record spoken name';
+      $('record').classList.replace('danger', 'secondary');
+      const clip = new Blob(chunks, {type: recording.mimeType});
+      if (!clip.size || !$('studentDialog').open) return;
+      voice = clip; voiceChanged = true;
+      renderVoice();
+      $('dialogStatus').textContent = 'Spoken name recorded. Play it back before saving.';
+    };
+    recording.start();
+    timer = setTimeout(() => { if (recording.state === 'recording') recording.stop(); }, 12000);
+    $('record').textContent = '■ Stop recording';
+    $('record').classList.replace('secondary', 'danger');
+    $('dialogStatus').textContent = 'Recording… Ask the student to say their name (stops after 12 seconds).';
+  } catch (error) {
+    stream?.getTracks().forEach(t => t.stop());
+    audioBusy = false;
+    throw error;
+  }
+});
+
+$('studentDialog').addEventListener('close', () => {
+  stopCamera();
+  if (recorder?.state === 'recording') recorder.stop();
+  const player = $('voice');
+  if (player.src) { URL.revokeObjectURL(player.src); player.removeAttribute('src'); player.load(); }
+});
+
+handle($('enrollForm'), 'submit', async event => {
+  if (event.submitter?.value !== 'save') return;
+  event.preventDefault();
+  if (photoBusy || audioBusy || writing) return;
+  const form = event.currentTarget;
+  const course = form.elements.course.value.trim().toUpperCase();
+  const matric = form.elements.matric.value.trim().toUpperCase();
+  const name = form.elements.studentName.value.trim().replace(/\s+/g, ' ');
+  if (!course || !matric || !name) throw new Error('Enter a course, matric number, and full name.');
+  const consent = form.elements.consent.checked;
+  if ((samples.length || voice) && !consent) throw new Error('Confirm student consent to store the face template or spoken name.');
+  if (!samples.length && !await ask({title: 'Save without a face?', text: 'This student can only be marked manually until you add a face sample.', ok: 'Save anyway'})) return;
+  // Guard: similar face already enrolled for another student in this course
+  const fresh = samples.filter(s => !s.saved);
+  if (fresh.length) {
+    const others = students.filter(s => s.course === course && s.matric !== matric && hasFace(s));
+    let close;
+    for (const s of fresh) for (const o of others) { const d = bestDistance(s.descriptor, o); if (d < 0.4 && (!close || d < close.d)) close = {o, d}; }
+    if (close && !await ask({title: 'Possible duplicate', text: `This face is very similar to ${close.o.name} (${close.o.matric}), who is already enrolled in ${course}. Save anyway?`, ok: 'Save anyway'})) return;
+  }
+  const now = new Date().toISOString();
+  const descriptors = samples.map(s => s.descriptor);
+  const record = {
+    ...(editing ?? {}), course, matric, name, descriptors, descriptor: descriptors[0],
+    voice: voice ?? null,
+    consentAt: samples.length || voice ? (editing?.consentAt && !fresh.length && !voiceChanged ? editing.consentAt : now) : null,
+    createdAt: editing?.createdAt ?? now, updatedAt: now
+  };
+  if (!descriptors.length) delete record.descriptor;
+  writing = true;
+  try {
+    await storage('students', editing ? 'put' : 'add', record);
+    $('studentDialog').close();
+    await refresh();
+    toast(editing ? `${name} updated.` : `${name} enrolled in ${course}.`, 'success');
+  } catch (error) {
+    if (error?.name === 'ConstraintError') throw new Error('This matric number is already enrolled in this course.');
+    throw error;
+  } finally { writing = false; }
+});
+$('newStudent').onclick = () => openStudent();
+
+/* ---------- Roster import ---------- */
+let importRows = [];
+function parseCSV(text) {
+  const rows = []; let row = [], cell = '', quoted = false;
+  text = text.replace(/^﻿/, '');
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (quoted) {
+      if (c === '"' && text[i + 1] === '"') { cell += '"'; i++; }
+      else if (c === '"') quoted = false;
+      else cell += c;
+    } else if (c === '"') quoted = true;
+    else if (c === ',' || c === ';' || c === '\t') { row.push(cell); cell = ''; }
+    else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(cell); rows.push(row); row = []; cell = ''; }
+    else cell += c;
+  }
+  if (cell || row.length) { row.push(cell); rows.push(row); }
+  return rows.map(r => r.map(c => c.trim().replace(/^'(?=[=+\-@])/, ''))).filter(r => r.some(Boolean));
+}
+function buildImport(text) {
+  const rows = parseCSV(text);
+  if (!rows.length) throw new Error('The file is empty.');
+  const head = rows[0].map(h => h.toLowerCase());
+  const find = (...names) => head.findIndex(h => names.some(n => h.includes(n)));
+  let iM = find('matric', 'student id', 'id no', 'no. matrik', 'matrik'), iN = find('name', 'nama'), iC = find('course', 'kursus', 'subject', 'code');
+  let body = rows.slice(1);
+  if (iM < 0 || iN < 0) { iM = 0; iN = 1; iC = rows[0].length > 2 ? 2 : -1; body = rows; }
+  const fallback = $('importCourse').value.trim().toUpperCase();
+  const seen = new Set(students.map(key));
+  const out = [], issues = [];
+  for (const r of body) {
+    const matric = (r[iM] ?? '').toUpperCase().slice(0, 40), name = (r[iN] ?? '').replace(/\s+/g, ' ').slice(0, 120);
+    const course = ((iC >= 0 ? r[iC] : '') || fallback).toUpperCase().slice(0, 40);
+    if (!matric || !name) { issues.push('missing matric or name'); continue; }
+    if (!course) { issues.push('missing course'); continue; }
+    const k = `${course}\u0000${matric}`;
+    if (seen.has(k)) { issues.push('already enrolled'); continue; }
+    seen.add(k);
+    out.push({course, matric, name});
+  }
+  return {out, issues};
+}
+async function previewImport() {
+  const file = $('importFile').files[0];
+  const preview = $('importPreview');
+  preview.replaceChildren();
+  importRows = [];
+  $('importGo').disabled = true;
+  if (!file) return;
+  const {out, issues} = buildImport(await file.text());
+  importRows = out;
+  const skipped = issues.reduce((m, i) => (m[i] = (m[i] ?? 0) + 1, m), {});
+  preview.append(el('p', {innerHTML: `<b>${out.length}</b> student${out.length === 1 ? '' : 's'} ready to import.`}));
+  if (issues.length) preview.append(el('p', {className: 'muted', textContent: 'Skipped: ' + Object.entries(skipped).map(([k, v]) => `${v} ${k}`).join(', ')}));
+  if (out.length) {
+    const t = el('table');
+    t.createTHead().insertRow().append(...['Course', 'Matric', 'Name'].map(h => el('th', {textContent: h})));
+    const b = t.createTBody();
+    for (const r of out.slice(0, 6)) { const tr = b.insertRow(); for (const v of [r.course, r.matric, r.name]) tr.insertCell().textContent = v; }
+    preview.append(el('div', {className: 'table-wrap'}, t));
+    if (out.length > 6) preview.append(el('small', {textContent: `…and ${out.length - 6} more`}));
+  }
+  $('importGo').disabled = !out.length;
+}
+$('importRoster').onclick = () => { $('importFile').value = ''; $('importCourse').value = $('studentCourse').value; $('importPreview').replaceChildren(); $('importGo').disabled = true; $('importDialog').showModal(); };
+handle($('importFile'), 'change', previewImport);
+handle($('importCourse'), 'input', previewImport);
+for (const b of document.querySelectorAll('[data-close]')) b.onclick = () => b.closest('dialog').close();
+handle($('importGo'), 'click', async () => {
+  if (writing || !importRows.length) return;
+  writing = true;
+  try {
+    const now = new Date().toISOString();
+    await tx('students', 'readwrite', t => { const store = t.objectStore('students'); for (const r of importRows) store.put({...r, descriptors: [], voice: null, consentAt: null, createdAt: now, updatedAt: now}); });
+    $('importDialog').close();
+    await refresh();
+    toast(`Imported ${importRows.length} students. Capture their faces next.`, 'success');
+    $('studentState').value = 'pending';
+    renderStudents();
+  } finally { writing = false; }
+});
+
+/* ---------- Lecture attendance ---------- */
+// photos: [{canvas, url, faces:[{box, descriptor, matric|null, auto:boolean, ignored:boolean, distance}]}]
+let photos = [], currentPhoto = 0, roll = [], baseline = null, lectureKey = '';
+const lectureRoster = () => students.filter(s => s.course === $('lectureCourse').value);
+const selectedSession = () => sessions.find(s => s.course === $('lectureCourse').value && s.slot === $('slot').value);
+const studentByMatric = matric => students.find(s => s.course === $('lectureCourse').value && s.matric === matric);
+
+function nowLocal() {
+  const d = new Date(); d.setSeconds(0, 0);
+  d.setMinutes(d.getMinutes() < 30 ? 0 : 30);
+  return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
+}
+
+function clearPhotos() {
+  photos = []; currentPhoto = 0;
+  renderPhotos();
+}
+
+function loadLecture() {
+  const course = $('lectureCourse').value, slot = $('slot').value;
+  const existing = selectedSession();
+  clearPhotos();
+  if (existing) {
+    // Keep original behaviour: an existing slot edits its saved roll.
+    roll = existing.roll.map(r => ({matric: r.matric, name: r.name, status: statusOf(r), source: 'saved'}));
+    $('sessionNote').value = existing.note ?? '';
+    $('existingNote').hidden = false;
+    $('existingNote').textContent = `Editing attendance already saved for this slot (${tally(existing.roll).present} present). Saving will update it.`;
+  } else {
+    roll = lectureRoster().map(s => ({matric: s.matric, name: s.name, status: 'absent', source: null}));
+    $('existingNote').hidden = true;
+    if (lectureKey !== `${course}|${slot}`) $('sessionNote').value = '';
+  }
+  lectureKey = `${course}|${slot}`;
+  baseline = JSON.stringify(roll.map(r => r.status));
+  renderRoll();
+}
+
+function setStatus(matric, value, source = 'manual') {
+  const row = roll.find(r => r.matric === matric);
+  if (!row) return;
+  row.status = value; row.source = source;
+}
+
+function renderRoll() {
+  const area = $('review');
+  const q = $('rosterSearch').value.trim().toLowerCase();
+  area.replaceChildren();
+  const matchedBy = new Map();
+  photos.forEach((p, pi) => p.faces.forEach(f => { if (f.matric && !f.ignored) matchedBy.set(f.matric, f); }));
+  const sorted = [...roll].sort((a, b) => a.name.localeCompare(b.name));
+  for (const r of sorted) {
+    if (q && !`${r.name} ${r.matric}`.toLowerCase().includes(q)) continue;
+    const s = studentByMatric(r.matric);
+    const face = matchedBy.get(r.matric);
+    const sub = [r.matric];
+    if (face) sub.push(face.auto ? `face match (${Math.round((1 - face.distance) * 100)}% similar)` : 'face assigned by you');
+    else if (s && !hasFace(s)) sub.push('no face enrolled');
+    const seg = el('div', {className: 'seg', role: 'group', 'aria-label': `Attendance for ${r.name}`});
+    for (const v of ['present', 'absent', 'excused']) {
+      const b = el('button', {type: 'button', textContent: v === 'present' ? 'Present' : v === 'absent' ? 'Absent' : 'Excused'});
+      b.dataset.v = v;
+      b.setAttribute('aria-pressed', r.status === v);
+      b.onclick = () => { setStatus(r.matric, v); renderRoll(); };
+      seg.append(b);
+    }
+    const row = el('div', {className: `rrow ${r.status}`},
+      s ? playButton(s) : el('span', {className: 'play', 'aria-hidden': 'true'}),
+      el('div', {className: 'who'}, el('b', {textContent: r.name}), el('small', {textContent: sub.join(' · ')})),
+      face ? el('span', {className: `chip ${face.auto ? 'good' : 'info'}`, textContent: face.auto ? 'Face' : 'Manual'}) : null,
+      seg);
+    area.append(row);
+  }
+  if (!roll.length) area.append(el('p', {className: 'empty', textContent: $('lectureCourse').value ? 'No students enrolled in this course.' : 'Select a course to load its roster.'}));
+  const t = tally(roll);
+  $('rosterSummary').replaceChildren(
+    el('span', {className: 'chip good', textContent: `${t.present} present`}),
+    el('span', {className: 'chip bad', textContent: `${t.absent} absent`}),
+    el('span', {className: 'chip info', textContent: `${t.excused} excused`}),
+    el('span', {className: 'chip', textContent: `${roll.length} on roster`}));
+  $('barSummary').textContent = roll.length ? `${$('lectureCourse').value} · ${$('slot').value ? fmtSlot($('slot').value) : 'no slot'} — ${t.present}/${roll.length} present${dirty() ? ' · unsaved changes' : ''}` : '';
+  $('saveAttendance').disabled = !roll.length || !$('slot').value;
+  updateSteps();
+}
+const dirty = () => baseline !== null && baseline !== JSON.stringify(roll.map(r => r.status));
+function updateSteps() {
+  const steps = [!!($('lectureCourse').value && $('slot').value), photos.length > 0, roll.some(r => r.status !== 'absent'), !!selectedSession() && !dirty()];
+  document.querySelectorAll('#lectureSteps span').forEach((s, i) => s.classList.toggle('done', steps[i]));
+}
+
+function renderPhotos() {
+  $('photoArea').hidden = !photos.length;
+  $('lectureDrop').hidden = !!photos.length || !$('lectureVideoWrap').hidden;
+  const thumbs = $('photoThumbs');
+  thumbs.replaceChildren();
+  photos.forEach((p, i) => {
+    const t = el('button', {type: 'button', className: `thumb${i === currentPhoto ? ' active' : ''}`, title: `Photo ${i + 1}`, onclick: () => { currentPhoto = i; renderPhotos(); }},
+      el('img', {src: p.thumbUrl, alt: `Photo ${i + 1}`}));
+    t.append(el('span', {className: 'x', role: 'button', tabIndex: 0, textContent: '×', title: 'Remove photo', 'aria-label': `Remove photo ${i + 1}`, onclick: e => { e.stopPropagation(); removePhoto(i); }}));
+    thumbs.append(t);
+  });
+  const p = photos[currentPhoto];
+  const stage = $('photoStage');
+  stage.querySelectorAll('.facebox').forEach(n => n.remove());
+  if (!p) { $('scanSummary').textContent = ''; renderRoll(); return; }
+  $('photoImg').src = p.url;
+  p.faces.forEach((f, i) => {
+    const s = f.matric && studentByMatric(f.matric);
+    const cls = f.ignored ? 'ignored' : f.matric ? (f.auto ? 'matched' : 'manual') : '';
+    const b = el('button', {type: 'button', className: `facebox ${cls}`, style: `left:${100 * f.box.x / p.canvas.width}%;top:${100 * f.box.y / p.canvas.height}%;width:${100 * f.box.width / p.canvas.width}%;height:${100 * f.box.height / p.canvas.height}%`});
+    const name = f.ignored ? 'Ignored' : s ? s.name.split(' ')[0] : 'Who?';
+    b.setAttribute('aria-label', `Face ${i + 1}: ${f.ignored ? 'ignored' : s ? s.name : 'not matched, click to assign'}`);
+    b.append(el('span', {className: 'tag', textContent: name}));
+    b.onclick = () => openFace(currentPhoto, i);
+    stage.append(b);
+  });
+  const all = photos.flatMap(x => x.faces);
+  const auto = all.filter(f => f.matric && f.auto && !f.ignored).length, manual = all.filter(f => f.matric && !f.auto && !f.ignored).length;
+  const open = all.filter(f => !f.matric && !f.ignored).length;
+  $('scanSummary').textContent = `${all.length} face${all.length === 1 ? '' : 's'} detected in ${photos.length} photo${photos.length === 1 ? '' : 's'} · ${auto} auto-matched · ${manual} assigned by you · ${open} need review. Click any box to change it.`;
+  renderRoll();
+}
+
+function syncPresenceFromFaces(prevMatric) {
+  const facesFor = m => photos.some(p => p.faces.some(f => f.matric === m && !f.ignored));
+  for (const p of photos) for (const f of p.faces) if (f.matric && !f.ignored) {
+    const r = roll.find(x => x.matric === f.matric);
+    if (r && r.status === 'absent') { r.status = 'present'; r.source = 'face'; }
+  }
+  if (prevMatric && !facesFor(prevMatric)) {
+    const r = roll.find(x => x.matric === prevMatric);
+    if (r && r.source === 'face') { r.status = 'absent'; r.source = null; }
+  }
+}
+
+function removePhoto(i) {
+  const removed = photos.splice(i, 1)[0];
+  URL.revokeObjectURL(removed.url); URL.revokeObjectURL(removed.thumbUrl);
+  currentPhoto = Math.min(currentPhoto, photos.length - 1);
+  for (const f of removed.faces) if (f.matric) syncPresenceFromFaces(f.matric);
+  renderPhotos();
+}
+
+const blobUrl = (canvas, size) => new Promise(res => {
+  let c = canvas;
+  if (size) { const s = Math.min(1, size / Math.max(canvas.width, canvas.height)); c = el('canvas', {width: Math.round(canvas.width * s), height: Math.round(canvas.height * s)}); c.getContext('2d').drawImage(canvas, 0, 0, c.width, c.height); }
+  c.toBlob(b => res(URL.createObjectURL(b)), 'image/jpeg', .88);
+});
+
+async function addClassPhoto(source) {
+  if (photoBusy || writing) return;
+  const course = $('lectureCourse').value, slot = $('slot').value;
+  if (!course || !slot) throw new Error('Select a course and lecture slot first.');
+  if (!roll.length) throw new Error('This course has no students on the roster.');
+  photoBusy = true;
+  $('saveAttendance').disabled = true;
+  const t = el('div', {className: 'toast', innerHTML: '<span class="loading"></span> Finding faces… (first time can take a moment)'});
+  $('toasts').append(t);
+  try {
+    const canvas = await toCanvas(source);
+    stopCamera();
+    renderPhotos();
+    const faces = await detect(canvas, true);
+    if (lectureKey !== `${$('lectureCourse').value}|${$('slot').value}`) throw new Error('Lecture selection changed. Scan the photo again.');
+    const candidates = roll.map(r => studentByMatric(r.matric)).filter(s => s && hasFace(s));
+    const matches = faces.map(face => {
+      const ranked = candidates.map(s => ({matric: s.matric, distance: bestDistance(face.descriptor, s)})).sort((a, b) => a.distance - b.distance);
+      const [best, second] = ranked;
+      const ok = best && best.distance <= settings.distance && (!second || second.distance - best.distance >= settings.margin);
+      return {box: face.detection.box, descriptor: Array.from(face.descriptor), ranked: ranked.slice(0, 5), matric: ok ? best.matric : null, distance: best?.distance ?? 1, auto: ok, ignored: false};
+    });
+    // Never auto-assign one student to two faces in the same photo; also skip students already matched by an earlier photo's face.
+    const counts = matches.reduce((m, f) => (f.matric && m.set(f.matric, (m.get(f.matric) ?? 0) + 1), m), new Map());
+    for (const f of matches) if (f.matric && counts.get(f.matric) > 1) { f.matric = null; f.auto = false; }
+    photos.push({canvas, faces: matches, url: await blobUrl(canvas), thumbUrl: await blobUrl(canvas, 200)});
+    currentPhoto = photos.length - 1;
+    syncPresenceFromFaces();
+    renderPhotos();
+    const auto = matches.filter(f => f.matric).length;
+    toast(`${faces.length} faces found, ${auto} matched. Review before saving.`, 'success');
+  } finally {
+    t.remove();
+    photoBusy = false;
+    $('saveAttendance').disabled = !roll.length;
+  }
+}
+
+/* Face assignment dialog */
+let faceRef = null;
+function openFace(pi, fi) {
+  faceRef = {pi, fi};
+  const p = photos[pi], f = p.faces[fi];
+  const preview = $('facePreview');
+  preview.getContext('2d').drawImage(cropFace(p.canvas, f.box, 240), 0, 0);
+  const current = f.matric && studentByMatric(f.matric);
+  $('faceInfo').textContent = f.ignored ? 'Marked as not a student.' : current ? `Currently: ${current.name} (${current.matric})${f.auto ? ', automatic match' : ''}.` : 'Not matched yet. Pick the right student below.';
+  const sug = $('faceSuggest');
+  sug.replaceChildren();
+  for (const r of f.ranked ?? []) {
+    const s = studentByMatric(r.matric);
+    if (!s) continue;
+    const sim = Math.max(0, Math.round((1 - r.distance) * 100));
+    sug.append(el('button', {type: 'button', onclick: () => assignFace(r.matric)}, el('span', {}, el('b', {textContent: s.name}), el('small', {textContent: ` ${s.matric}`})), el('span', {className: `chip ${r.distance <= settings.distance ? 'good' : ''}`, textContent: `${sim}% similar`})));
+  }
+  if (!sug.children.length) sug.append(el('p', {className: 'muted', textContent: 'No enrolled faces to compare with.'}));
+  const taken = new Set(p.faces.filter((x, i) => i !== fi && x.matric && !x.ignored).map(x => x.matric));
+  const pick = $('facePick');
+  pick.replaceChildren(new Option('Select student…', ''), ...[...roll].sort((a, b) => a.name.localeCompare(b.name)).map(r => new Option(`${r.name} (${r.matric})${taken.has(r.matric) ? ' · already assigned in this photo' : ''}`, r.matric)));
+  pick.value = f.matric ?? '';
+  $('faceClear').hidden = !f.matric && !f.ignored;
+  $('faceDialog').showModal();
+}
+function assignFace(matric) {
+  if (!faceRef) return;
+  const p = photos[faceRef.pi], f = p.faces[faceRef.fi];
+  const prev = f.matric;
+  // If this student is already on another face in the same photo, release that face.
+  for (const other of p.faces) if (other !== f && other.matric === matric) { other.matric = null; other.auto = false; }
+  Object.assign(f, {matric, auto: false, ignored: false});
+  const best = f.ranked?.find(r => r.matric === matric);
+  if (best) f.distance = best.distance;
+  syncPresenceFromFaces(prev !== matric ? prev : null);
+  $('faceDialog').close();
+  renderPhotos();
+}
+$('faceAssign').onclick = () => { const m = $('facePick').value; if (m) assignFace(m); else $('facePick').focus(); };
+$('faceIgnore').onclick = () => { const f = photos[faceRef.pi].faces[faceRef.fi]; const prev = f.matric; Object.assign(f, {matric: null, auto: false, ignored: true}); syncPresenceFromFaces(prev); $('faceDialog').close(); renderPhotos(); };
+$('faceClear').onclick = () => { const f = photos[faceRef.pi].faces[faceRef.fi]; const prev = f.matric; Object.assign(f, {matric: null, auto: false, ignored: false}); syncPresenceFromFaces(prev); $('faceDialog').close(); renderPhotos(); };
+$('fdClose').onclick = () => $('faceDialog').close();
+
+handle($('lectureCamera'), 'click', async () => {
+  if (!$('lectureCourse').value || !$('slot').value) throw new Error('Select a course and lecture slot first.');
+  await openCamera('lecture', 'lecture');
+  $('lectureDrop').hidden = true;
+});
+handle($('lectureSnap'), 'click', () => addClassPhoto($('lectureVideo')));
+handle($('lectureFile'), 'change', async e => {
+  const files = [...e.target.files];
+  e.target.value = '';
+  for (const f of files) await addClassPhoto(f);
+});
+const drop = $('lectureDrop');
+drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('over'); });
+drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+handle(drop, 'drop', async e => {
+  e.preventDefault(); drop.classList.remove('over');
+  for (const f of [...e.dataTransfer.files].filter(f => f.type.startsWith('image/'))) await addClassPhoto(f);
+});
+for (const id of ['lectureCourse', 'slot']) handle($(id), 'change', async e => {
+  if ((dirty() || photos.length) && !await ask({title: 'Discard current review?', text: 'Changing the course or slot clears the photos and unsaved roster changes.', ok: 'Discard'})) {
+    const [c, s] = lectureKey.split('|');
+    $('lectureCourse').value = c; $('slot').value = s;
+    return;
+  }
+  loadLecture();
+});
+$('rosterSearch').addEventListener('input', renderRoll);
+$('allPresent').onclick = () => { roll.forEach(r => { if (r.status !== 'excused') { r.status = 'present'; r.source = 'manual'; } }); renderRoll(); };
+$('allAbsent').onclick = () => { roll.forEach(r => { if (r.status !== 'excused') { r.status = 'absent'; r.source = 'manual'; } }); renderRoll(); };
+handle($('resetLecture'), 'click', async () => {
+  if ((dirty() || photos.length) && !await ask({title: 'Start over?', text: 'Clears the photos and unsaved roster changes for this slot.', ok: 'Start over'})) return;
+  loadLecture();
+});
+
+handle($('saveAttendance'), 'click', async () => {
+  if (photoBusy || writing) return;
+  const course = $('lectureCourse').value, slot = $('slot').value;
+  if (!course || !slot) throw new Error('Select a course and lecture slot first.');
+  if (!roll.length) throw new Error('Enroll students in this course first.');
+  const existing = selectedSession();
+  const open = photos.flatMap(p => p.faces).filter(f => !f.matric && !f.ignored).length;
+  if (open && !await ask({title: `${open} face${open > 1 ? 's' : ''} not reviewed`, text: 'Some detected faces are not assigned to anyone. Save anyway?', ok: 'Save anyway'})) return;
+  if (existing && !await ask({title: 'Update saved attendance?', text: `Attendance for ${course} at ${fmtSlot(slot)} is already saved. Replace it with this roster?`, ok: 'Update'})) return;
+  const record = {
+    course, slot, note: $('sessionNote').value.trim(),
+    roll: roll.map(({matric, name, status}) => ({matric, name, status, present: status === 'present'})),
+    facesDetected: photos.reduce((n, p) => n + p.faces.length, 0) || existing?.facesDetected || 0,
+    savedAt: new Date().toISOString()
+  };
+  writing = true;
+  try {
+    await storage('sessions', existing ? 'put' : 'add', record);
+    await refresh();
+    const t = tally(record.roll);
+    clearPhotos();
+    loadLecture();
+    toast(`Saved ${course}: ${t.present} of ${t.total} present.`, 'success');
+  } finally { writing = false; }
+});
+
+function openSession(session) {
+  show('lecture');
+  $('lectureCourse').value = session.course;
+  if ($('lectureCourse').value !== session.course) $('lectureCourse').append(new Option(session.course, session.course, true, true));
+  $('slot').value = session.slot;
+  loadLecture();
+}
+
+/* ---------- Backup & restore ---------- */
+const blobToDataURL = blob => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(r.error); r.readAsDataURL(blob); });
+const dataURLToBlob = async url => (await fetch(url)).blob();
+
+handle($('backup'), 'click', async () => {
+  const data = {
+    app: 'class-attendance', format: 2, exportedAt: new Date().toISOString(),
+    students: await Promise.all(students.map(async s => ({...s, descriptor: undefined, descriptors: s.descriptors.map(d => Array.from(d)), voice: s.voice ? await blobToDataURL(s.voice) : null}))),
+    sessions
+  };
+  download(`class-attendance-backup-${new Date().toISOString().slice(0, 10)}.json`, [JSON.stringify(data)], 'application/json');
+  settings.lastBackup = Date.now(); saveSettings();
+  renderData(); dashboard();
+  toast('Backup downloaded. Keep it somewhere safe.', 'success');
+});
+
+handle($('restoreFile'), 'change', async e => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  let data;
+  try { data = JSON.parse(await file.text()); } catch { throw new Error('That file is not a valid backup.'); }
+  if (data?.app !== 'class-attendance' || !Array.isArray(data.students) || !Array.isArray(data.sessions)) throw new Error('That file is not a Class Attendance backup.');
+  const str = v => typeof v === 'string' && v.trim().length > 0;
+  const validDesc = d => Array.isArray(d) && d.length === 128 && d.every(Number.isFinite);
+  const inStudents = [];
+  for (const s of data.students) {
+    if (!str(s?.course) || !str(s?.matric) || !str(s?.name)) continue;
+    const descriptors = (s.descriptors ?? (s.descriptor ? [s.descriptor] : [])).filter(validDesc).slice(0, MAX_SAMPLES);
+    let voiceBlob = null;
+    if (typeof s.voice === 'string' && /^data:audio\//.test(s.voice)) voiceBlob = await dataURLToBlob(s.voice);
+    inStudents.push({course: s.course.slice(0, 40), matric: s.matric.slice(0, 40), name: s.name.slice(0, 120), descriptors, descriptor: descriptors[0], voice: voiceBlob,
+      consentAt: s.consentAt ?? (descriptors.length || voiceBlob ? 'restored' : null), createdAt: s.createdAt ?? null, updatedAt: s.updatedAt ?? null});
+  }
+  const inSessions = data.sessions.filter(s => str(s?.course) && str(s?.slot) && Array.isArray(s.roll)).map(s => ({
+    course: s.course, slot: s.slot, note: typeof s.note === 'string' ? s.note.slice(0, 200) : '', savedAt: s.savedAt ?? null, facesDetected: s.facesDetected ?? 0,
+    roll: s.roll.filter(r => str(r?.matric)).map(r => { const st = ['present', 'absent', 'excused'].includes(r.status) ? r.status : r.present ? 'present' : 'absent'; return {matric: r.matric, name: String(r.name ?? ''), status: st, present: st === 'present'}; })
+  }));
+  const mode = await ask({title: 'Restore backup', text: `This backup has ${inStudents.length} students and ${inSessions.length} lecture records (from ${data.exportedAt ? new Date(data.exportedAt).toLocaleString() : 'unknown date'}). Merge overwrites matching students and lectures and keeps everything else. Replace deletes current data first.`,
+    choices: [{label: 'Replace all', value: 'replace', danger: true, secondary: false}, {label: 'Merge', value: 'merge'}]});
+  if (!mode) return;
+  if (mode === 'replace' && !await ask({title: 'Replace all data?', text: 'All current students and attendance in this browser will be deleted and replaced by the backup.', ok: 'Replace', danger: true})) return;
+  writing = true;
+  try {
+    await tx(['students', 'sessions'], 'readwrite', t => {
+      const st = t.objectStore('students'), se = t.objectStore('sessions');
+      if (mode === 'replace') { st.clear(); se.clear(); }
+      for (const s of inStudents) { if (!s.descriptor) delete s.descriptor; st.put(s); }
+      for (const s of inSessions) se.put(s);
+    });
+    await refresh();
+    toast(`Restored ${inStudents.length} students and ${inSessions.length} lectures.`, 'success');
+  } finally { writing = false; }
+});
+
+handle($('wipe'), 'click', async () => {
+  if (!await ask({title: 'Delete all data?', text: 'Every student, face template, voice clip and attendance record in this browser will be permanently deleted. Download a backup first if you may need it.', ok: 'Delete everything', danger: true, typeToConfirm: 'DELETE'})) return;
+  await tx(['students', 'sessions'], 'readwrite', t => { t.objectStore('students').clear(); t.objectStore('sessions').clear(); });
+  await refresh();
+  loadLecture();
+  toast('All data deleted.', 'success');
+});
+
+async function renderData() {
+  $('lastBackup').textContent = settings.lastBackup ? `Last backup: ${new Date(settings.lastBackup).toLocaleString()}` : 'No backup made from this browser yet.';
+  $('setThreshold').value = settings.threshold;
+  $('setStrict').value = settings.distance.toFixed(2);
+  $('setExcused').checked = settings.excludeExcused;
+  if (navigator.storage?.estimate) {
+    const [{usage, quota}, persisted] = await Promise.all([navigator.storage.estimate(), navigator.storage.persisted?.() ?? false]);
+    $('storageInfo').textContent = `${students.length} students and ${sessions.length} lecture records, using about ${(usage / 1048576).toFixed(1)} MB of ${(quota / 1073741824).toFixed(1)} GB available. ${persisted ? 'Protected from automatic clean-up.' : 'The browser may clear this data if disk space runs low.'}`;
+    $('persist').hidden = persisted;
+  } else $('storageInfo').textContent = `${students.length} students and ${sessions.length} lecture records.`;
+}
+handle($('persist'), 'click', async () => {
+  const ok = await navigator.storage?.persist?.();
+  toast(ok ? 'Data is now protected from automatic clean-up.' : 'The browser did not allow it. Make regular backups instead.', ok ? 'success' : 'error');
+  renderData();
+});
+$('setThreshold').addEventListener('change', () => { const v = Math.round(+$('setThreshold').value); if (v >= 1 && v <= 100) { settings.threshold = v; saveSettings(); dashboard(); renderStudents(); } else $('setThreshold').value = settings.threshold; });
+$('setStrict').addEventListener('change', () => { settings.distance = +$('setStrict').value; saveSettings(); });
+$('setExcused').addEventListener('change', () => { settings.excludeExcused = $('setExcused').checked; saveSettings(); dashboard(); renderStudents(); });
+$('resetSettings').onclick = () => { Object.assign(settings, {threshold: DEFAULTS.threshold, distance: DEFAULTS.distance, margin: DEFAULTS.margin, excludeExcused: DEFAULTS.excludeExcused}); saveSettings(); renderData(); dashboard(); renderStudents(); toast('Settings reset.'); };
+
+/* ---------- Navigation ---------- */
+function show(tab) {
+  if (activeTab === tab) return;
+  activeTab = tab;
+  stopCamera();
+  if (recorder?.state === 'recording') recorder.stop();
+  for (const button of document.querySelectorAll('nav [data-tab]')) {
+    const selected = button.dataset.tab === tab;
+    if (selected) button.setAttribute('aria-current', 'page'); else button.removeAttribute('aria-current');
+    $(button.dataset.tab).hidden = !selected;
+  }
+  $('lectureBar').hidden = tab !== 'lecture';
+  if (tab === 'data') renderData();
+  if (tab === 'lecture') { if (!dirty() && !photos.length) loadLecture(); else renderPhotos(); }
+  history.replaceState(null, '', `#${tab}`);
+  window.scrollTo({top: 0});
+}
+for (const button of document.querySelectorAll('[data-tab]')) button.addEventListener('click', () => show(button.dataset.tab));
+for (const button of document.querySelectorAll('[data-goto]')) button.addEventListener('click', () => show(button.dataset.goto));
+for (const label of document.querySelectorAll('label.btn[for]')) label.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $(label.htmlFor).click(); } });
+addEventListener('beforeunload', e => { if (dirty() || photos.length) { e.preventDefault(); e.returnValue = ''; } });
+
+$('slot').value = nowLocal();
+await refresh();
+loadLecture();
+show(['dashboard', 'lecture', 'students', 'data'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'dashboard');
+// Warm up the recognition models in the background so the first scan is faster.
+addEventListener('load', () => setTimeout(() => loadModels().catch(() => {}), 1500));
+</script>
+</body>
+</html>
