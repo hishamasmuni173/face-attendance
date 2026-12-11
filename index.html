@@ -179,6 +179,18 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .play:disabled{opacity:.35;cursor:default}
 .summary-bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
 
+/* Door check-in */
+.door{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:14px;align-items:start}
+@media (max-width:700px){.door{grid-template-columns:minmax(0,1fr)}}
+.door-status{border-radius:12px;padding:18px;text-align:center;font-size:20px;font-weight:700;background:var(--surface-2);border:1px solid var(--border);min-height:96px;display:flex;flex-direction:column;justify-content:center;gap:4px}
+.door-status small{font-size:13px;font-weight:500}
+.door-status.ok{background:var(--good-soft);color:var(--good);border-color:transparent}
+.door-status.again{background:var(--info-soft);color:var(--info);border-color:transparent}
+.door-status.warn{background:var(--warn-soft);color:var(--warn);border-color:transparent}
+.door-log{list-style:none;margin:10px 0 0;padding:0;max-height:220px;overflow:auto;font-size:14px}
+.door-log li{display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid var(--border)}
+.time{font-variant-numeric:tabular-nums;color:var(--muted);font-size:12px}
+
 /* Sticky action bar */
 .actionbar{position:fixed;left:0;right:0;bottom:0;z-index:15;background:color-mix(in srgb,var(--surface) 92%,transparent);backdrop-filter:blur(8px);border-top:1px solid var(--border)}
 .actionbar .inner{max-width:1180px;margin:0 auto;padding:12px 16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
@@ -289,7 +301,7 @@ dialog.narrow{max-width:min(460px,calc(100vw - 24px))}
   <div class="page-head">
     <div><h2 id="lecTitle">Take attendance</h2><p>Snap the class, check the suggested matches, then confirm the roster.</p></div>
   </div>
-  <div class="steps" id="lectureSteps"><span data-step="1">Choose course &amp; slot</span><span data-step="2">Add classroom photo(s)</span><span data-step="3">Review faces &amp; roster</span><span data-step="4">Save</span></div>
+  <div class="steps" id="lectureSteps"><span data-step="1">Choose course &amp; slot</span><span data-step="2">Photo or door check-in</span><span data-step="3">Review faces &amp; roster</span><span data-step="4">Save</span></div>
   <div class="card" style="margin-bottom:16px">
     <div class="fields">
       <label class="field"><span>Course</span><select id="lectureCourse" required></select></label>
@@ -302,13 +314,23 @@ dialog.narrow{max-width:min(460px,calc(100vw - 24px))}
     <div class="card stack">
       <div class="row">
         <h3 style="margin:0">Classroom photos</h3><span class="spacer"></span>
+        <button class="btn secondary" id="doorStart" type="button" title="Students look at the camera one by one as they arrive">Door check-in</button>
         <button class="btn secondary" id="lectureCamera" type="button">Open camera</button>
         <button class="btn" id="lectureSnap" type="button" hidden>Capture</button>
         <label class="btn secondary" for="lectureFile" tabindex="0">Upload photo</label>
         <input id="lectureFile" type="file" accept="image/*" multiple class="sr-only">
       </div>
       <div class="media" id="lectureVideoWrap" hidden><video id="lectureVideo" autoplay playsinline muted></video></div>
-      <div id="lectureDrop" class="dropzone">Drop classroom photos here, or use the buttons above.<br><small>Large class? Take 2–3 photos from different angles; matches are combined.</small></div>
+      <div id="doorPanel" class="door" hidden>
+        <div class="media"><video id="doorVideo" autoplay playsinline muted></video></div>
+        <div>
+          <div id="doorStatus" class="door-status" role="status" aria-live="assertive">Starting camera…</div>
+          <label class="check" style="margin-top:10px"><input type="checkbox" id="doorVoice" checked><span>Play the student's spoken name when they check in</span></label>
+          <div class="row" style="margin-top:10px"><b>Checked in</b><span class="spacer"></span><button class="btn danger small" id="doorStop" type="button">Stop check-in</button></div>
+          <ul class="door-log" id="doorLog"></ul>
+        </div>
+      </div>
+      <div id="lectureDrop" class="dropzone">Drop classroom photos here, or use the buttons above. Use <b>Door check-in</b> to let students check in one by one as they arrive.<br><small>Large class? Take 2–3 photos from different angles; matches are combined.</small></div>
       <div id="photoArea" hidden>
         <div class="media"><div class="photo-stage" id="photoStage"><img id="photoImg" alt="Classroom photo with detected faces"></div></div>
         <div class="legend"><span><i style="border-color:#34d399"></i>Auto match</span><span><i style="border-color:#60a5fa"></i>Assigned by you</span><span><i style="border-color:#fbbf24"></i>Needs review (click it)</span><span><i style="border-color:#94a3b8;border-style:dashed"></i>Ignored</span></div>
@@ -588,6 +610,10 @@ const fmtSlot = slot => {
   const d = new Date(slot);
   return isNaN(d) ? slot.replace('T', ' ') : d.toLocaleString(undefined, {weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'});
 };
+const fmtTime = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleTimeString(undefined, {hour: '2-digit', minute: '2-digit'}); };
+const fmtDateTime = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString(undefined, {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'}); };
+const localStamp = iso => { const d = new Date(iso); if (!iso || isNaN(d)) return ''; const z = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}:${z(d.getSeconds())}`; };
+const METHOD = {photo: 'Classroom photo', door: 'Door check-in', manual: 'Marked by lecturer'};
 const initials = name => name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?';
 const statusOf = row => row.status ?? (row.present ? 'present' : 'absent');
 function tally(rows) {
@@ -697,6 +723,11 @@ function dashboard() {
     const slotCell = tr.insertCell();
     slotCell.append(fmtSlot(session.slot));
     if (session.note) slotCell.append(el('br'), el('small', {textContent: session.note}));
+    const times = session.roll.map(r => r.checkedInAt).filter(Boolean).sort();
+    const meta = [];
+    if (times.length) meta.push(times.length > 1 ? `Check-ins ${fmtTime(times[0])}–${fmtTime(times.at(-1))}` : `Check-in ${fmtTime(times[0])}`);
+    if (session.savedAt) meta.push(`Saved ${fmtDateTime(session.savedAt)}`);
+    if (meta.length) slotCell.append(el('br'), el('small', {className: 'time', textContent: meta.join(' · ')}));
     for (const k of ['present', 'absent', 'excused']) Object.assign(tr.insertCell(), {className: 'num', textContent: t[k]});
     tr.insertCell().append(rateBar(t.rate));
     const actions = tr.insertCell();
@@ -802,8 +833,9 @@ const label = {present: 'Present', absent: 'Absent', excused: 'Excused'};
 const courseSuffix = () => $('courseFilter').value ? `-${$('courseFilter').value}` : '';
 
 $('export').addEventListener('click', () => {
-  const rows = [['Course', 'Lecture slot', 'Note', 'Matric number', 'Student name', 'Attendance'],
-    ...filteredSessions().sort((a, b) => a.slot.localeCompare(b.slot)).flatMap(s => s.roll.map(r => [s.course, s.slot, s.note ?? '', r.matric, r.name, label[statusOf(r)]]))];
+  const rows = [['Course', 'Lecture slot', 'Note', 'Matric number', 'Student name', 'Attendance', 'Check-in time', 'Check-in method', 'Record saved at'],
+    ...filteredSessions().sort((a, b) => a.slot.localeCompare(b.slot)).flatMap(s => s.roll.map(r => [s.course, s.slot.replace('T', ' '), s.note ?? '', r.matric, r.name, label[statusOf(r)],
+      statusOf(r) === 'present' ? localStamp(r.checkedInAt) : '', statusOf(r) === 'present' && r.checkedInAt ? METHOD[r.checkInSource] ?? '' : '', localStamp(s.savedAt)]))];
   csvDownload(`class-attendance${courseSuffix()}.csv`, rows);
 });
 $('exportSummary').addEventListener('click', () => {
@@ -812,7 +844,7 @@ $('exportSummary').addEventListener('click', () => {
   const rows = [['Course', 'Matric number', 'Student name', ...history.map(h => `${h.course} ${h.slot.replace('T', ' ')}`), 'Present', 'Absent', 'Excused', 'Rate %', `Below ${settings.threshold}%`]];
   for (const r of studentStats(history)) {
     rows.push([r.student.course, r.student.matric, r.student.name,
-      ...history.map(h => { if (h.course !== r.student.course) return ''; const row = h.roll.find(x => x.matric === r.student.matric); return row ? code[statusOf(row)] : ''; }),
+      ...history.map(h => { if (h.course !== r.student.course) return ''; const row = h.roll.find(x => x.matric === r.student.matric); if (!row) return ''; const st = statusOf(row); return st === 'present' && row.checkedInAt ? `P ${localStamp(row.checkedInAt).slice(11, 16)}` : code[st]; }),
       r.present, r.absent, r.excused, r.rate ?? '', r.rate != null && r.rate < settings.threshold ? 'YES' : '']);
   }
   csvDownload(`attendance-summary${courseSuffix()}.csv`, rows);
@@ -822,6 +854,7 @@ $('exportSummary').addEventListener('click', () => {
 function stopCamera() {
   camera?.getTracks().forEach(t => t.stop());
   camera = undefined;
+  if (door) stopDoor();
   for (const p of ['enroll', 'lecture']) { $(p + 'Video').srcObject = null; $(p + 'VideoWrap').hidden = true; $(p + 'Snap').hidden = true; $(p + 'Camera').hidden = false; }
 }
 async function openCamera(prefix, context) {
@@ -1210,25 +1243,31 @@ function loadLecture() {
   clearPhotos();
   if (existing) {
     // Keep original behaviour: an existing slot edits its saved roll.
-    roll = existing.roll.map(r => ({matric: r.matric, name: r.name, status: statusOf(r), source: 'saved'}));
+    roll = existing.roll.map(r => ({matric: r.matric, name: r.name, status: statusOf(r), source: 'saved', checkedInAt: r.checkedInAt ?? null, checkInSource: r.checkInSource ?? null}));
     $('sessionNote').value = existing.note ?? '';
     $('existingNote').hidden = false;
     $('existingNote').textContent = `Editing attendance already saved for this slot (${tally(existing.roll).present} present). Saving will update it.`;
   } else {
-    roll = lectureRoster().map(s => ({matric: s.matric, name: s.name, status: 'absent', source: null}));
+    roll = lectureRoster().map(s => ({matric: s.matric, name: s.name, status: 'absent', source: null, checkedInAt: null, checkInSource: null}));
     $('existingNote').hidden = true;
     if (lectureKey !== `${course}|${slot}`) $('sessionNote').value = '';
   }
   lectureKey = `${course}|${slot}`;
-  baseline = JSON.stringify(roll.map(r => r.status));
+  baseline = rollSnapshot();
   renderRoll();
 }
 
-function setStatus(matric, value, source = 'manual') {
-  const row = roll.find(r => r.matric === matric);
+// Sets a roster row's status and keeps its check-in time in step.
+// A present student keeps their earliest check-in; leaving "present" clears it.
+function mark(row, status, source, at = new Date().toISOString(), method = source) {
   if (!row) return;
-  row.status = value; row.source = source;
+  if (status === 'present') {
+    if (row.status !== 'present' || !row.checkedInAt) { row.checkedInAt = at; row.checkInSource = method; }
+    else if (at < row.checkedInAt && method !== 'manual') { row.checkedInAt = at; row.checkInSource = method; }
+  } else { row.checkedInAt = null; row.checkInSource = null; }
+  row.status = status; row.source = source;
 }
+function setStatus(matric, value, source = 'manual') { mark(roll.find(r => r.matric === matric), value, source); }
 
 function renderRoll() {
   const area = $('review');
@@ -1244,6 +1283,7 @@ function renderRoll() {
     const sub = [r.matric];
     if (face) sub.push(face.auto ? `face match (${Math.round((1 - face.distance) * 100)}% similar)` : 'face assigned by you');
     else if (s && !hasFace(s)) sub.push('no face enrolled');
+    if (r.status === 'present' && r.checkedInAt) sub.push(`in at ${fmtTime(r.checkedInAt)}${r.checkInSource === 'door' ? ' (door)' : r.checkInSource === 'photo' ? ' (photo)' : ''}`);
     const seg = el('div', {className: 'seg', role: 'group', 'aria-label': `Attendance for ${r.name}`});
     for (const v of ['present', 'absent', 'excused']) {
       const b = el('button', {type: 'button', textContent: v === 'present' ? 'Present' : v === 'absent' ? 'Absent' : 'Excused'});
@@ -1270,19 +1310,20 @@ function renderRoll() {
   $('saveAttendance').disabled = !roll.length || !$('slot').value;
   updateSteps();
 }
-const dirty = () => baseline !== null && baseline !== JSON.stringify(roll.map(r => r.status));
+const rollSnapshot = () => JSON.stringify(roll.map(r => [r.status, r.checkedInAt]));
+const dirty = () => baseline !== null && baseline !== rollSnapshot();
 function updateSteps() {
-  const steps = [!!($('lectureCourse').value && $('slot').value), photos.length > 0, roll.some(r => r.status !== 'absent'), !!selectedSession() && !dirty()];
+  const steps = [!!($('lectureCourse').value && $('slot').value), photos.length > 0 || roll.some(r => r.checkInSource === 'door'), roll.some(r => r.status !== 'absent'), !!selectedSession() && !dirty()];
   document.querySelectorAll('#lectureSteps span').forEach((s, i) => s.classList.toggle('done', steps[i]));
 }
 
 function renderPhotos() {
   $('photoArea').hidden = !photos.length;
-  $('lectureDrop').hidden = !!photos.length || !$('lectureVideoWrap').hidden;
+  $('lectureDrop').hidden = !!photos.length || !$('lectureVideoWrap').hidden || !!door;
   const thumbs = $('photoThumbs');
   thumbs.replaceChildren();
   photos.forEach((p, i) => {
-    const t = el('button', {type: 'button', className: `thumb${i === currentPhoto ? ' active' : ''}`, title: `Photo ${i + 1}`, onclick: () => { currentPhoto = i; renderPhotos(); }},
+    const t = el('button', {type: 'button', className: `thumb${i === currentPhoto ? ' active' : ''}`, title: `Photo ${i + 1}, taken ${fmtTime(p.takenAt)}`, onclick: () => { currentPhoto = i; renderPhotos(); }},
       el('img', {src: p.thumbUrl, alt: `Photo ${i + 1}`}));
     t.append(el('span', {className: 'x', role: 'button', tabIndex: 0, textContent: '×', title: 'Remove photo', 'aria-label': `Remove photo ${i + 1}`, onclick: e => { e.stopPropagation(); removePhoto(i); }}));
     thumbs.append(t);
@@ -1313,11 +1354,13 @@ function syncPresenceFromFaces(prevMatric) {
   const facesFor = m => photos.some(p => p.faces.some(f => f.matric === m && !f.ignored));
   for (const p of photos) for (const f of p.faces) if (f.matric && !f.ignored) {
     const r = roll.find(x => x.matric === f.matric);
-    if (r && r.status === 'absent') { r.status = 'present'; r.source = 'face'; }
+    if (!r) continue;
+    if (r.status === 'absent') mark(r, 'present', 'face', p.takenAt, 'photo');
+    else if (r.status === 'present') mark(r, 'present', r.source, p.takenAt, 'photo');
   }
   if (prevMatric && !facesFor(prevMatric)) {
     const r = roll.find(x => x.matric === prevMatric);
-    if (r && r.source === 'face') { r.status = 'absent'; r.source = null; }
+    if (r && r.source === 'face') mark(r, 'absent', null);
   }
 }
 
@@ -1335,6 +1378,15 @@ const blobUrl = (canvas, size) => new Promise(res => {
   c.toBlob(b => res(URL.createObjectURL(b)), 'image/jpeg', .88);
 });
 
+// When the photo was taken: now for the camera; for an uploaded file, its
+// timestamp when that is within 12 hours of the lecture slot, else the slot itself.
+function photoTime(source) {
+  if (!(source instanceof File)) return new Date().toISOString();
+  const slot = new Date($('slot').value);
+  const t = source.lastModified;
+  if (t && !isNaN(slot) && Math.abs(t - slot) <= 12 * 36e5) return new Date(t).toISOString();
+  return isNaN(slot) ? new Date().toISOString() : slot.toISOString();
+}
 async function addClassPhoto(source) {
   if (photoBusy || writing) return;
   const course = $('lectureCourse').value, slot = $('slot').value;
@@ -1360,7 +1412,7 @@ async function addClassPhoto(source) {
     // Never auto-assign one student to two faces in the same photo; also skip students already matched by an earlier photo's face.
     const counts = matches.reduce((m, f) => (f.matric && m.set(f.matric, (m.get(f.matric) ?? 0) + 1), m), new Map());
     for (const f of matches) if (f.matric && counts.get(f.matric) > 1) { f.matric = null; f.auto = false; }
-    photos.push({canvas, faces: matches, url: await blobUrl(canvas), thumbUrl: await blobUrl(canvas, 200)});
+    photos.push({canvas, faces: matches, takenAt: photoTime(source), url: await blobUrl(canvas), thumbUrl: await blobUrl(canvas, 200)});
     currentPhoto = photos.length - 1;
     syncPresenceFromFaces();
     renderPhotos();
@@ -1372,6 +1424,89 @@ async function addClassPhoto(source) {
     $('saveAttendance').disabled = !roll.length;
   }
 }
+
+/* Door check-in: students face the camera one at a time as they arrive. */
+let door = null;
+function doorSay(cls, text, sub = '') {
+  const box = $('doorStatus');
+  box.className = `door-status ${cls}`;
+  box.replaceChildren(el('span', {textContent: text}), sub ? el('small', {textContent: sub}) : '');
+}
+function stopDoor() {
+  const d = door;
+  door = null;
+  if (!d) return;
+  clearTimeout(d.timer);
+  d.stream?.getTracks().forEach(t => t.stop());
+  if (camera === d.stream) camera = undefined;
+  $('doorVideo').srcObject = null;
+  $('doorPanel').hidden = true;
+  $('doorStart').hidden = false;
+  renderPhotos();
+}
+async function startDoor() {
+  if (!$('lectureCourse').value || !$('slot').value) throw new Error('Select a course and lecture slot first.');
+  const candidates = roll.map(r => studentByMatric(r.matric)).filter(s => s && hasFace(s));
+  if (!candidates.length) throw new Error('No students in this course have a face enrolled yet.');
+  if (!navigator.mediaDevices?.getUserMedia) throw new Error('Open this app on localhost or HTTPS to use the camera.');
+  stopCamera();
+  $('doorPanel').hidden = false; $('doorStart').hidden = true; $('lectureDrop').hidden = true;
+  $('doorLog').replaceChildren();
+  doorSay('', 'Starting camera…');
+  const key = lectureKey;
+  const d = door = {key, last: null, streak: 0, cooldown: new Map()};
+  try {
+    await loadModels();
+    const stream = await navigator.mediaDevices.getUserMedia({video: {width: {ideal: 1280}, height: {ideal: 720}, facingMode: 'user'}, audio: false});
+    if (door !== d || activeTab !== 'lecture') { stream.getTracks().forEach(t => t.stop()); return; }
+    d.stream = camera = stream;
+    $('doorVideo').srcObject = stream;
+  } catch (error) { stopDoor(); throw error; }
+  doorSay('', 'Look at the camera', 'One student at a time');
+  const frame = el('canvas');
+  const tick = async () => {
+    if (door !== d) return;
+    try {
+      const v = $('doorVideo');
+      if (v.videoWidth && !photoBusy) {
+        const scale = Math.min(1, 640 / Math.max(v.videoWidth, v.videoHeight));
+        frame.width = Math.round(v.videoWidth * scale); frame.height = Math.round(v.videoHeight * scale);
+        frame.getContext('2d').drawImage(v, 0, 0, frame.width, frame.height);
+        const faces = await faceapi.detectAllFaces(frame, new faceapi.SsdMobilenetv1Options({minConfidence: 0.6, maxResults: 5})).withFaceLandmarks().withFaceDescriptors();
+        if (door !== d) return;
+        if (lectureKey !== d.key) { stopDoor(); return; }
+        handleDoorFrame(d, faces);
+      }
+    } catch (error) { console.error(error); }
+    if (door === d) d.timer = setTimeout(tick, 350);
+  };
+  tick();
+}
+function handleDoorFrame(d, faces) {
+  if (!faces.length) { d.last = null; d.streak = 0; if (!d.hold || Date.now() > d.hold) doorSay('', 'Look at the camera', 'One student at a time'); return; }
+  if (faces.length > 1) { d.last = null; d.streak = 0; doorSay('warn', 'One person at a time, please'); return; }
+  const candidates = roll.map(r => studentByMatric(r.matric)).filter(s => s && hasFace(s));
+  const [best, second] = candidates.map(s => ({s, distance: bestDistance(faces[0].descriptor, s)})).sort((a, b) => a.distance - b.distance);
+  const ok = best && best.distance <= settings.distance && (!second || second.distance - best.distance >= settings.margin);
+  if (!ok) { d.last = null; d.streak = 0; if (!d.hold || Date.now() > d.hold) doorSay('warn', 'Not recognised', 'Please see the lecturer'); return; }
+  // Require the same student on two frames in a row before checking in.
+  d.streak = d.last === best.s.matric ? d.streak + 1 : 1;
+  d.last = best.s.matric;
+  if (d.streak < 2) return;
+  if ((d.cooldown.get(best.s.matric) ?? 0) > Date.now()) return;
+  d.cooldown.set(best.s.matric, Date.now() + 8000);
+  const row = roll.find(r => r.matric === best.s.matric);
+  if (!row) return;
+  d.hold = Date.now() + 2500;
+  if (row.status === 'present' && row.checkedInAt) { doorSay('again', `${best.s.name}`, `Already checked in at ${fmtTime(row.checkedInAt)}`); return; }
+  mark(row, 'present', 'door', new Date().toISOString(), 'door');
+  doorSay('ok', `✓ Welcome, ${best.s.name}`, `Checked in at ${fmtTime(row.checkedInAt)}`);
+  $('doorLog').prepend(el('li', {}, el('span', {textContent: best.s.name}), el('span', {className: 'time', textContent: fmtTime(row.checkedInAt)})));
+  if ($('doorVoice').checked) playVoice(best.s);
+  renderRoll();
+}
+handle($('doorStart'), 'click', startDoor);
+$('doorStop').onclick = () => stopDoor();
 
 /* Face assignment dialog */
 let faceRef = null;
@@ -1443,8 +1578,8 @@ for (const id of ['lectureCourse', 'slot']) handle($(id), 'change', async e => {
   loadLecture();
 });
 $('rosterSearch').addEventListener('input', renderRoll);
-$('allPresent').onclick = () => { roll.forEach(r => { if (r.status !== 'excused') { r.status = 'present'; r.source = 'manual'; } }); renderRoll(); };
-$('allAbsent').onclick = () => { roll.forEach(r => { if (r.status !== 'excused') { r.status = 'absent'; r.source = 'manual'; } }); renderRoll(); };
+$('allPresent').onclick = () => { roll.forEach(r => { if (r.status !== 'excused') mark(r, 'present', 'manual'); }); renderRoll(); };
+$('allAbsent').onclick = () => { roll.forEach(r => { if (r.status !== 'excused') mark(r, 'absent', 'manual'); }); renderRoll(); };
 handle($('resetLecture'), 'click', async () => {
   if ((dirty() || photos.length) && !await ask({title: 'Start over?', text: 'Clears the photos and unsaved roster changes for this slot.', ok: 'Start over'})) return;
   loadLecture();
@@ -1461,7 +1596,8 @@ handle($('saveAttendance'), 'click', async () => {
   if (existing && !await ask({title: 'Update saved attendance?', text: `Attendance for ${course} at ${fmtSlot(slot)} is already saved. Replace it with this roster?`, ok: 'Update'})) return;
   const record = {
     course, slot, note: $('sessionNote').value.trim(),
-    roll: roll.map(({matric, name, status}) => ({matric, name, status, present: status === 'present'})),
+    roll: roll.map(({matric, name, status, checkedInAt, checkInSource}) => ({matric, name, status, present: status === 'present',
+      checkedInAt: status === 'present' ? checkedInAt ?? null : null, checkInSource: status === 'present' && checkedInAt ? checkInSource ?? 'manual' : null})),
     facesDetected: photos.reduce((n, p) => n + p.faces.length, 0) || existing?.facesDetected || 0,
     savedAt: new Date().toISOString()
   };
@@ -1520,7 +1656,8 @@ handle($('restoreFile'), 'change', async e => {
   }
   const inSessions = data.sessions.filter(s => str(s?.course) && str(s?.slot) && Array.isArray(s.roll)).map(s => ({
     course: s.course, slot: s.slot, note: typeof s.note === 'string' ? s.note.slice(0, 200) : '', savedAt: s.savedAt ?? null, facesDetected: s.facesDetected ?? 0,
-    roll: s.roll.filter(r => str(r?.matric)).map(r => { const st = ['present', 'absent', 'excused'].includes(r.status) ? r.status : r.present ? 'present' : 'absent'; return {matric: r.matric, name: String(r.name ?? ''), status: st, present: st === 'present'}; })
+    roll: s.roll.filter(r => str(r?.matric)).map(r => { const st = ['present', 'absent', 'excused'].includes(r.status) ? r.status : r.present ? 'present' : 'absent'; const at = typeof r.checkedInAt === 'string' && !isNaN(new Date(r.checkedInAt)) && st === 'present' ? r.checkedInAt : null;
+      return {matric: r.matric, name: String(r.name ?? ''), status: st, present: st === 'present', checkedInAt: at, checkInSource: at && METHOD[r.checkInSource] ? r.checkInSource : null}; })
   }));
   const mode = await ask({title: 'Restore backup', text: `This backup has ${inStudents.length} students and ${inSessions.length} lecture records (from ${data.exportedAt ? new Date(data.exportedAt).toLocaleString() : 'unknown date'}). Merge overwrites matching students and lectures and keeps everything else. Replace deletes current data first.`,
     choices: [{label: 'Replace all', value: 'replace', danger: true, secondary: false}, {label: 'Merge', value: 'merge'}]});
