@@ -137,6 +137,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 
 /* Media */
 .media{position:relative;background:#0b1620;border-radius:12px;overflow:hidden}
+.media video.mirror{transform:scaleX(-1)}
 .media video,.media img,.media canvas{display:block;width:100%;height:auto;max-height:70vh;object-fit:contain}
 .photo-stage{position:relative;display:inline-block;width:100%;line-height:0}
 .photo-stage img{width:100%;height:auto;display:block}
@@ -433,6 +434,7 @@ dialog.narrow{max-width:min(460px,calc(100vw - 24px))}
         <div class="row" style="margin-top:10px">
           <button class="btn secondary" type="button" id="enrollCamera">Open camera</button>
           <button class="btn" type="button" id="enrollSnap" hidden>Capture face</button>
+          <button class="btn secondary" type="button" id="enrollFlip" hidden title="Switch between back and front camera">Flip camera</button>
           <label class="btn secondary" for="enrollFile" tabindex="0">Upload photo</label>
           <input id="enrollFile" type="file" accept="image/*" multiple class="sr-only">
         </div>
@@ -856,18 +858,30 @@ function stopCamera() {
   camera = undefined;
   if (door) stopDoor();
   for (const p of ['enroll', 'lecture']) { $(p + 'Video').srcObject = null; $(p + 'VideoWrap').hidden = true; $(p + 'Snap').hidden = true; $(p + 'Camera').hidden = false; }
+  $('enrollFlip').hidden = true;
 }
 async function openCamera(prefix, context) {
   if (!navigator.mediaDevices?.getUserMedia) throw new Error('Open this app on localhost or HTTPS to use the camera.');
   stopCamera();
-  const stream = await navigator.mediaDevices.getUserMedia({video: {width: {ideal: 1920}, height: {ideal: 1080}, facingMode: prefix === 'lecture' ? 'environment' : 'user'}, audio: false});
+  const facing = prefix === 'enroll' ? enrollFacing : 'environment';
+  const stream = await navigator.mediaDevices.getUserMedia({video: {width: {ideal: 1920}, height: {ideal: 1080}, facingMode: {ideal: facing}}, audio: false});
   if (currentContext() !== context || camera) { stream.getTracks().forEach(t => t.stop()); return; }
   camera = stream;
+  // Mirror the preview only for a front (selfie) camera, so it feels natural.
+  const actual = stream.getVideoTracks()[0]?.getSettings?.().facingMode;
+  $(prefix + 'Video').classList.toggle('mirror', actual ? actual === 'user' : facing === 'user');
+  if (prefix === 'enroll') {
+    // Offer Flip only when the device has more than one camera (phones, tablets).
+    const cams = (await navigator.mediaDevices.enumerateDevices().catch(() => [])).filter(d => d.kind === 'videoinput');
+    $('enrollFlip').hidden = cams.length < 2 || camera !== stream;
+  }
   $(prefix + 'Video').srcObject = camera;
   $(prefix + 'VideoWrap').hidden = false;
   $(prefix + 'Snap').hidden = false;
   $(prefix + 'Camera').hidden = true;
 }
+// Enrollment starts on the back camera so the lecturer can photograph the student.
+let enrollFacing = 'environment';
 const currentContext = () => $('studentDialog').open ? 'enroll' : activeTab;
 
 function loadModels() {
@@ -1041,6 +1055,10 @@ handle($('enrollCamera'), 'click', () => {
   return openCamera('enroll', 'enroll');
 });
 handle($('enrollSnap'), 'click', () => addSample($('enrollVideo')));
+handle($('enrollFlip'), 'click', () => {
+  enrollFacing = enrollFacing === 'environment' ? 'user' : 'environment';
+  return openCamera('enroll', 'enroll');
+});
 handle($('enrollFile'), 'change', async e => {
   const files = [...e.target.files];
   e.target.value = '';
