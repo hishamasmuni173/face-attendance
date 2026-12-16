@@ -268,6 +268,7 @@ dialog.narrow{max-width:min(460px,calc(100vw - 24px))}
     <div><h2 id="dashTitle">Attendance dashboard</h2><p>Overview of lectures and students who are falling behind.</p></div>
     <div class="row">
       <select id="courseFilter" aria-label="Course filter"></select>
+      <button class="btn secondary" data-open-history>Import past attendance</button>
       <button class="btn secondary" id="exportSummary">Export summary CSV</button>
       <button class="btn secondary" id="export">Export records CSV</button>
     </div>
@@ -376,6 +377,11 @@ dialog.narrow{max-width:min(460px,calc(100vw - 24px))}
   <div class="cols">
     <div class="stack">
       <div class="card stack">
+        <h3 style="margin:0">Import past attendance</h3>
+        <p class="muted">Bring in attendance lists from the previous QR system. Select all the PDF reports at once. Students who are not enrolled yet are added as “face pending”.</p>
+        <div class="row"><button class="btn secondary" data-open-history>Import QR attendance PDFs…</button></div>
+      </div>
+      <div class="card stack">
         <h3 style="margin:0">Backup &amp; restore</h3>
         <p class="muted">Download a backup file to keep your data safe or move it to another computer. The file contains face templates and voice clips, so store it securely and delete it when no longer needed.</p>
         <p id="lastBackup" class="muted"></p>
@@ -476,6 +482,20 @@ dialog.narrow{max-width:min(460px,calc(100vw - 24px))}
     <div id="importPreview"></div>
   </div>
   <div class="dfoot"><button class="btn secondary" data-close>Cancel</button><button class="btn" id="importGo" disabled>Import</button></div>
+</dialog>
+
+<!-- Past attendance import dialog -->
+<dialog id="historyDialog" aria-labelledby="hdTitle" style="max-width:min(860px,calc(100vw - 24px))">
+  <div class="dhead"><h2 id="hdTitle">Import past attendance</h2><button class="btn ghost small" data-close aria-label="Close">✕</button></div>
+  <div class="dbody stack">
+    <p class="muted">Choose the “Class Attendance List” PDFs from the QR system. You can select many files at once. Students with a time-in are marked Present at that time, everyone else on the list is marked Absent, and the “Not from this class” section is ignored. Nothing is saved until you press Import.</p>
+    <label class="field"><span>PDF files</span><input type="file" id="historyFiles" accept="application/pdf,.pdf" multiple></label>
+    <div id="historyCourses" class="stack"></div>
+    <div id="historyPreview"></div>
+    <label class="field" id="historyExistingWrap" hidden><span>When a lecture slot already exists in the app</span>
+      <select id="historyExisting"><option value="merge">Merge: keep anyone already marked present, add QR check-ins</option><option value="skip">Skip that lecture</option><option value="replace">Replace with the PDF</option></select></label>
+  </div>
+  <div class="dfoot"><button class="btn secondary" data-close>Cancel</button><button class="btn" id="historyGo" disabled>Import</button></div>
 </dialog>
 
 <!-- Confirm dialog -->
@@ -615,7 +635,7 @@ const fmtSlot = slot => {
 const fmtTime = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleTimeString(undefined, {hour: '2-digit', minute: '2-digit'}); };
 const fmtDateTime = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString(undefined, {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'}); };
 const localStamp = iso => { const d = new Date(iso); if (!iso || isNaN(d)) return ''; const z = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}:${z(d.getSeconds())}`; };
-const METHOD = {photo: 'Classroom photo', door: 'Door check-in', manual: 'Marked by lecturer'};
+const METHOD = {photo: 'Classroom photo', door: 'Door check-in', manual: 'Marked by lecturer', qr: 'QR (old system)'};
 const initials = name => name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?';
 const statusOf = row => row.status ?? (row.present ? 'present' : 'absent');
 function tally(rows) {
@@ -1301,7 +1321,7 @@ function renderRoll() {
     const sub = [r.matric];
     if (face) sub.push(face.auto ? `face match (${Math.round((1 - face.distance) * 100)}% similar)` : 'face assigned by you');
     else if (s && !hasFace(s)) sub.push('no face enrolled');
-    if (r.status === 'present' && r.checkedInAt) sub.push(`in at ${fmtTime(r.checkedInAt)}${r.checkInSource === 'door' ? ' (door)' : r.checkInSource === 'photo' ? ' (photo)' : ''}`);
+    if (r.status === 'present' && r.checkedInAt) sub.push(`in at ${fmtTime(r.checkedInAt)}${{door: ' (door)', photo: ' (photo)', qr: ' (QR)'}[r.checkInSource] ?? ''}`);
     const seg = el('div', {className: 'seg', role: 'group', 'aria-label': `Attendance for ${r.name}`});
     for (const v of ['present', 'absent', 'excused']) {
       const b = el('button', {type: 'button', textContent: v === 'present' ? 'Present' : v === 'absent' ? 'Absent' : 'Excused'});
@@ -1637,6 +1657,191 @@ function openSession(session) {
   $('slot').value = session.slot;
   loadLecture();
 }
+
+/* ---------- Import past attendance (QR system PDF reports) ---------- */
+let pdfLoad;
+function loadPdfJs() {
+  const base = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/legacy/build/';
+  pdfLoad ??= new Promise((resolve, reject) => {
+    if (window.pdfjsLib) return resolve(window.pdfjsLib);
+    const script = el('script', {src: base + 'pdf.min.js', onload: () => resolve(window.pdfjsLib), onerror: () => reject(new Error('The PDF reader could not load. Check your internet connection and retry.'))});
+    document.head.append(script);
+  }).then(lib => { lib.GlobalWorkerOptions.workerSrc = base + 'pdf.worker.min.js'; return lib; }).catch(e => { pdfLoad = undefined; throw e; });
+  return pdfLoad;
+}
+const MONTHS = {JAN: 0, FEB: 1, MAR: 2, APR: 3, MAY: 4, JUN: 5, JUL: 6, AUG: 7, SEP: 8, OCT: 9, NOV: 10, DEC: 11};
+const z2 = n => String(n).padStart(2, '0');
+function to24(time) {
+  const m = /^(\d{1,2}):(\d{2})\s*([AP])M$/i.exec(time.trim());
+  if (!m) return null;
+  let h = +m[1] % 12; if (m[3].toUpperCase() === 'P') h += 12;
+  return `${z2(h)}:${m[2]}`;
+}
+const MATRIC_RE = /^[A-Z]{1,2}\d{2}[A-Z]{2,3}\d{3,5}$/;
+const TIME_RE = /^\d{1,2}:\d{2}\s*[AP]M$/i;
+
+// Reads one "Class Attendance List" report. Uses the text positions so that
+// names wrapped over two lines still attach to the right student.
+async function parseAttendancePdf(file) {
+  const lib = await loadPdfJs();
+  const doc = await lib.getDocument({data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false}).promise;
+  const header = {};
+  const rows = [];
+  let outsider = false;
+  for (let n = 1; n <= doc.numPages; n++) {
+    const page = await doc.getPage(n);
+    const items = (await page.getTextContent()).items.filter(i => i.str.trim()).map(i => ({s: i.str.trim(), x: i.transform[4], y: i.transform[5]}));
+    // Header fields: "Label" then ": value" on the same line.
+    for (const label of items.filter(i => /^(Semester|Course|Section|Date\/Time|Lecturer)$/i.test(i.s))) {
+      const value = items.filter(i => Math.abs(i.y - label.y) < 2 && i.x > label.x).sort((a, b) => a.x - b.x).map(i => i.s).join(' ').replace(/^:\s*/, '');
+      header[label.s.toLowerCase()] ??= value;
+    }
+    const head = Object.fromEntries(items.filter(i => /^(MATRIC NO\.?|PROGRAMME|TIME-IN|REMARK)$/i.test(i.s)).map(i => [i.s.toUpperCase().replace(/\.$/, ''), i]));
+    const progX = head.PROGRAMME?.x ?? 330, remarkX = head.REMARK?.x ?? 505;
+    const marker = items.find(i => /^not from this class$/i.test(i.s));
+    const anchors = items.filter(i => MATRIC_RE.test(i.s)).map(i => ({...i, parts: [], time: null, remark: [], outsider: outsider || (marker ? i.y < marker.y : false)}));
+    if (marker) outsider = true;
+    for (const item of items) {
+      if (anchors.includes(item) || MATRIC_RE.test(item.s)) continue;
+      let best = null;
+      for (const a of anchors) if (Math.abs(a.y - item.y) <= 9 && (!best || Math.abs(a.y - item.y) < Math.abs(best.y - item.y))) best = a;
+      if (!best) continue;
+      if (TIME_RE.test(item.s)) best.time = item.s;
+      else if (item.x > best.x + 30 && item.x < progX - 4) best.parts.push(item);
+      else if (item.x >= remarkX - 4) best.remark.push(item.s);
+    }
+    for (const a of anchors) rows.push({matric: a.s, name: a.parts.sort((p, q) => q.y - p.y || p.x - q.x).map(p => p.s).join(' ').replace(/\s+/g, ' ').trim(), time: a.time, remark: a.remark.join(' '), outsider: a.outsider});
+  }
+  const courseText = header.course ?? '';
+  const code = (/^([A-Z]{3,5}\s?\d{3,5})/i.exec(courseText)?.[1] ?? '').replace(/\s/g, '').toUpperCase();
+  const dm = /(\d{1,2})\s+([A-Z]{3})[A-Z]*\s+(\d{4})\s+(\d{1,2}:\d{2}\s*[AP]M)/i.exec(header['date/time'] ?? '');
+  if (!code || !dm || MONTHS[dm[2].toUpperCase()] == null) throw new Error('This does not look like a QR “Class Attendance List” report.');
+  const date = `${dm[3]}-${z2(MONTHS[dm[2].toUpperCase()] + 1)}-${z2(+dm[1])}`;
+  const slot = `${date}T${to24(dm[4])}`;
+  const roll = rows.filter(r => !r.outsider);
+  if (!roll.length) throw new Error('No students found in this report.');
+  return {file: file.name, code, courseTitle: courseText.replace(/^[^-]*-\s*/, ''), section: header.section ?? '', slot, date, roll, outsiders: rows.length - roll.length};
+}
+
+let historyReports = [];
+const historyCourseMap = new Map();  // code -> app course
+function suggestCourse(code, section) {
+  const courses = [...new Set([...students, ...sessions].map(e => e.course))];
+  return courses.find(c => c === code) ?? courses.find(c => c.replace(/[^A-Z0-9]/g, '').startsWith(code)) ?? code;
+}
+function historyPlan() {
+  const mode = $('historyExisting').value;
+  return historyReports.filter(r => !r.error).map(r => {
+    const course = historyCourseMap.get(r.code) ?? r.code;
+    const existing = sessions.find(s => s.course === course && s.slot === r.slot);
+    const enrolled = new Set(students.filter(s => s.course === course).map(s => s.matric));
+    const newcomers = r.roll.filter(x => !enrolled.has(x.matric));
+    return {...r, course, existing, newcomers, action: existing ? mode : 'add', present: r.roll.filter(x => x.time && to24(x.time)).length};
+  });
+}
+function renderHistory() {
+  const courses = $('historyCourses'), preview = $('historyPreview');
+  courses.replaceChildren(); preview.replaceChildren();
+  const codes = [...new Set(historyReports.filter(r => !r.error).map(r => r.code))];
+  for (const code of codes) {
+    if (!historyCourseMap.has(code)) historyCourseMap.set(code, suggestCourse(code));
+    const sample = historyReports.find(r => r.code === code);
+    const input = el('input', {type: 'text', value: historyCourseMap.get(code), maxLength: 40});
+    input.setAttribute('list', 'courseList');
+    input.addEventListener('input', () => { historyCourseMap.set(code, input.value.trim().toUpperCase()); renderHistoryTable(); });
+    courses.append(el('label', {className: 'field'}, el('span', {textContent: `Save ${code}${sample?.courseTitle ? ` (${sample.courseTitle})` : ''} as course code`}), input));
+  }
+  renderHistoryTable();
+}
+function renderHistoryTable() {
+  const preview = $('historyPreview');
+  preview.replaceChildren();
+  if (!historyReports.length) { $('historyGo').disabled = true; $('historyExistingWrap').hidden = true; return; }
+  const plan = historyPlan();
+  const table = el('table');
+  table.createTHead().insertRow().append(...['File', 'Course', 'Lecture slot', 'Present', 'Status'].map(h => el('th', {textContent: h})));
+  const body = table.createTBody();
+  for (const r of [...historyReports].sort((a, b) => (a.slot ?? '').localeCompare(b.slot ?? ''))) {
+    const tr = body.insertRow();
+    tr.insertCell().textContent = r.file;
+    if (r.error) { const c = tr.insertCell(); c.colSpan = 4; c.append(el('span', {className: 'chip bad', textContent: r.error})); continue; }
+    const p = plan.find(x => x.file === r.file && x.slot === r.slot);
+    tr.insertCell().textContent = p.course;
+    tr.insertCell().textContent = fmtSlot(p.slot);
+    Object.assign(tr.insertCell(), {className: 'num', textContent: `${p.present}/${p.roll.length}`});
+    const status = tr.insertCell();
+    status.append(p.existing ? el('span', {className: 'chip warn', textContent: {merge: 'Exists: merge', skip: 'Exists: skip', replace: 'Exists: replace'}[p.action]}) : el('span', {className: 'chip good', textContent: 'New'}));
+  }
+  const ok = plan.filter(p => p.action !== 'skip');
+  const newStudents = new Map();
+  for (const p of ok) for (const x of p.newcomers) newStudents.set(`${p.course}\u0000${x.matric}`, x);
+  const dupSlots = plan.length - new Set(plan.map(p => `${p.course}|${p.slot}`)).size;
+  preview.append(
+    el('p', {innerHTML: `<b>${ok.length}</b> lecture${ok.length === 1 ? '' : 's'} will be imported${newStudents.size ? `, and <b>${newStudents.size}</b> student${newStudents.size === 1 ? '' : 's'} will be added as “face pending”` : ''}.`}),
+    dupSlots ? el('p', {className: 'banner', textContent: `${dupSlots} file${dupSlots > 1 ? 's are' : ' is'} for the same course and slot as another file; the later one wins.`}) : '',
+    el('div', {className: 'table-wrap'}, table));
+  $('historyExistingWrap').hidden = !plan.some(p => p.existing);
+  $('historyGo').disabled = !ok.length || writing;
+}
+for (const b of document.querySelectorAll('[data-open-history]')) b.addEventListener('click', () => {
+  historyReports = []; $('historyFiles').value = ''; renderHistory(); $('historyDialog').showModal();
+});
+$('historyDialog').querySelectorAll('[data-close]').forEach(b => b.onclick = () => $('historyDialog').close());
+$('historyExisting').addEventListener('change', renderHistoryTable);
+handle($('historyFiles'), 'change', async e => {
+  const files = [...e.target.files];
+  historyReports = [];
+  $('historyGo').disabled = true;
+  $('historyPreview').replaceChildren(el('p', {innerHTML: '<span class="loading"></span> Reading PDFs…'}));
+  for (const file of files) {
+    try { historyReports.push(await parseAttendancePdf(file)); }
+    catch (error) { historyReports.push({file: file.name, error: /PDF|password/i.test(error.name ?? '') || /PDF structure/i.test(error.message) ? 'Not a readable PDF file' : error.message}); }
+  }
+  renderHistory();
+});
+handle($('historyGo'), 'click', async () => {
+  if (writing) return;
+  const plan = historyPlan().filter(p => p.action !== 'skip');
+  if (!plan.length) return;
+  writing = true;
+  try {
+    const now = new Date().toISOString();
+    const added = new Set();
+    await tx(['students', 'sessions'], 'readwrite', t => {
+      const st = t.objectStore('students'), se = t.objectStore('sessions');
+      for (const p of plan) {
+        for (const x of p.newcomers) {
+          const k = `${p.course}\u0000${x.matric}`;
+          if (added.has(k)) continue;
+          added.add(k);
+          st.add({course: p.course, matric: x.matric, name: x.name.slice(0, 120), descriptors: [], voice: null, consentAt: null, createdAt: now, updatedAt: now, source: 'qr-import'});
+        }
+        const roll = p.roll.map(x => {
+          const t24 = x.time && to24(x.time);
+          const at = t24 ? new Date(`${p.date}T${t24}`).toISOString() : null;
+          return {matric: x.matric, name: x.name, status: at ? 'present' : 'absent', present: !!at, checkedInAt: at, checkInSource: at ? 'qr' : null};
+        });
+        if (p.action === 'merge' && p.existing) {
+          const byMatric = new Map(p.existing.roll.map(r => [r.matric, r]));
+          for (const r of roll) {
+            const old = byMatric.get(r.matric);
+            if (old && statusOf(old) !== 'absent' && !r.present) Object.assign(r, {status: statusOf(old), present: statusOf(old) === 'present', checkedInAt: old.checkedInAt ?? null, checkInSource: old.checkInSource ?? null});
+            byMatric.delete(r.matric);
+          }
+          roll.push(...byMatric.values());
+        }
+        se.put({course: p.course, slot: p.slot, note: p.existing?.note || `Imported from QR system${p.section ? ` (section ${p.section})` : ''}`, roll, facesDetected: p.existing?.facesDetected ?? 0, savedAt: now, importedFrom: p.file.slice(0, 200)});
+      }
+    });
+    $('historyDialog').close();
+    await refresh();
+    if (activeTab === 'lecture') loadLecture();
+    toast(`Imported ${plan.length} lecture${plan.length === 1 ? '' : 's'}${added.size ? ` and added ${added.size} students (face pending)` : ''}.`, 'success');
+  } catch (error) {
+    if (error?.name === 'ConstraintError') throw new Error('Import stopped: a student record changed while importing. Please try again.');
+    throw error;
+  } finally { writing = false; }
+});
 
 /* ---------- Backup & restore ---------- */
 const blobToDataURL = blob => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(r.error); r.readAsDataURL(blob); });
