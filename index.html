@@ -344,7 +344,7 @@ dialog.narrow{max-width:min(460px,calc(100vw - 24px))}
         <div>
           <div id="doorStatus" class="door-status" role="status" aria-live="assertive">Starting camera…</div>
           <label class="check" style="margin-top:10px"><input type="checkbox" id="doorVoice" checked><span>Play the student's spoken name when they check in</span></label>
-          <div class="row" style="margin-top:10px"><b>Checked in</b><span class="spacer"></span><button class="btn danger small" id="doorStop" type="button">Stop check-in</button></div>
+          <div class="row" style="margin-top:10px"><b>Checked in</b><span class="spacer"></span><button class="btn secondary small" id="doorFlip" type="button" hidden title="Switch between front and back camera">Flip camera</button><button class="btn danger small" id="doorStop" type="button">Stop check-in</button></div>
           <ul class="door-log" id="doorLog"></ul>
         </div>
       </div>
@@ -1830,6 +1830,19 @@ function stopDoor() {
   $('doorStart').hidden = false;
   renderPhotos();
 }
+// Door check-in starts on the front camera (students face the phone); Flip switches to the back one.
+let doorFacing = 'user';
+async function doorStream(d) {
+  const stream = await navigator.mediaDevices.getUserMedia({video: {width: {ideal: 1280}, height: {ideal: 720}, facingMode: {ideal: doorFacing}}, audio: false});
+  if (door !== d || activeTab !== 'lecture') { stream.getTracks().forEach(t => t.stop()); return; }
+  d.stream?.getTracks().forEach(t => t.stop());
+  d.stream = camera = stream;
+  $('doorVideo').srcObject = stream;
+  const actual = stream.getVideoTracks()[0]?.getSettings?.().facingMode;
+  $('doorVideo').classList.toggle('mirror', actual ? actual === 'user' : doorFacing === 'user');
+  const cams = (await navigator.mediaDevices.enumerateDevices().catch(() => [])).filter(x => x.kind === 'videoinput');
+  $('doorFlip').hidden = cams.length < 2;
+}
 async function startDoor() {
   if (!$('lectureCourse').value || !$('slot').value) throw new Error('Select a course and lecture slot first.');
   const candidates = roll.map(r => studentByMatric(r.matric)).filter(s => s && hasFace(s));
@@ -1843,10 +1856,7 @@ async function startDoor() {
   const d = door = {key, last: null, streak: 0, cooldown: new Map()};
   try {
     await loadModels();
-    const stream = await navigator.mediaDevices.getUserMedia({video: {width: {ideal: 1280}, height: {ideal: 720}, facingMode: 'user'}, audio: false});
-    if (door !== d || activeTab !== 'lecture') { stream.getTracks().forEach(t => t.stop()); return; }
-    d.stream = camera = stream;
-    $('doorVideo').srcObject = stream;
+    await doorStream(d);
   } catch (error) { stopDoor(); throw error; }
   doorSay('', 'Look at the camera', 'One student at a time');
   const frame = el('canvas');
@@ -1893,6 +1903,12 @@ function handleDoorFrame(d, faces) {
 }
 handle($('doorStart'), 'click', startDoor);
 $('doorStop').onclick = () => stopDoor();
+handle($('doorFlip'), 'click', async () => {
+  if (!door) return;
+  doorFacing = doorFacing === 'user' ? 'environment' : 'user';
+  door.last = null; door.streak = 0;
+  await doorStream(door);
+});
 
 /* Face assignment dialog */
 let faceRef = null;
