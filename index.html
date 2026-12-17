@@ -192,6 +192,10 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .door-log li{display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-bottom:1px solid var(--border)}
 .time{font-variant-numeric:tabular-nums;color:var(--muted);font-size:12px}
 
+.ghead{display:flex;align-items:center;gap:8px;margin:10px 0 2px;padding:6px 4px;font-weight:700;font-size:13px;border-bottom:2px solid var(--border)}
+.ghead:first-child{margin-top:0}
+.chip.group{background:var(--primary-soft);color:var(--primary);border-color:transparent}
+
 /* Sticky action bar */
 .actionbar{position:fixed;left:0;right:0;bottom:0;z-index:15;background:color-mix(in srgb,var(--surface) 92%,transparent);backdrop-filter:blur(8px);border-top:1px solid var(--border)}
 .actionbar .inner{max-width:1180px;margin:0 auto;padding:12px 16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
@@ -285,10 +289,14 @@ dialog.narrow{max-width:min(460px,calc(100vw - 24px))}
       <div id="atRisk"></div>
     </div>
   </div>
+  <div class="card" style="margin-top:16px" id="groupCard" hidden>
+    <div class="row" style="margin-bottom:10px"><h3 style="margin:0">Group attendance</h3><span class="spacer"></span><small id="groupNote"></small></div>
+    <div class="table-wrap"><table><thead><tr><th>Group</th><th>Course</th><th class="num">Members</th><th>Members below <span class="thresholdText">80%</span></th><th>Average rate</th><th class="num">Present last lecture</th></tr></thead><tbody id="groupRows"></tbody></table></div>
+  </div>
   <div class="card" style="margin-top:16px">
-    <div class="toolbar"><h3 style="margin:0">Student attendance</h3><span class="spacer"></span><input type="search" id="dashSearch" placeholder="Search name or matric" aria-label="Search students"></div>
+    <div class="toolbar"><h3 style="margin:0">Student attendance</h3><span class="spacer"></span><select id="dashGroup" aria-label="Filter by group" style="max-width:180px"></select><input type="search" id="dashSearch" placeholder="Search name or matric" aria-label="Search students"></div>
     <div class="table-wrap"><table><thead><tr>
-      <th><button data-sort="name">Student</button></th><th>Course</th>
+      <th><button data-sort="name">Student</button></th><th><button data-sort="group">Group</button></th><th>Course</th>
       <th class="num"><button data-sort="present">Present</button></th><th class="num"><button data-sort="absent">Absent</button></th><th class="num">Excused</th>
       <th><button data-sort="rate">Rate ↑</button></th></tr></thead><tbody id="studentRows"></tbody></table></div>
   </div>
@@ -342,6 +350,7 @@ dialog.narrow{max-width:min(460px,calc(100vw - 24px))}
     </div>
     <div class="card">
       <div class="row" style="margin-bottom:10px"><h3 style="margin:0">Roster</h3><span class="spacer"></span>
+        <label class="row" style="gap:6px;font-size:13px;font-weight:600" id="byGroupWrap"><input type="checkbox" id="rosterByGroup" style="accent-color:var(--primary)"> By group</label>
         <button class="btn ghost small" id="allPresent" type="button">All present</button>
         <button class="btn ghost small" id="allAbsent" type="button">All absent</button>
       </div>
@@ -357,6 +366,7 @@ dialog.narrow{max-width:min(460px,calc(100vw - 24px))}
   <div class="page-head">
     <div><h2 id="stuTitle">Students</h2><p>Enroll students, add face samples, and manage course rosters.</p></div>
     <div class="row">
+      <button class="btn secondary" id="manageGroups">Groups</button>
       <button class="btn secondary" id="importRoster">Import roster CSV</button>
       <button class="btn" id="newStudent">+ Enroll student</button>
     </div>
@@ -364,6 +374,7 @@ dialog.narrow{max-width:min(460px,calc(100vw - 24px))}
   <div class="toolbar">
     <input type="search" id="studentSearch" placeholder="Search name or matric" aria-label="Search students">
     <select id="studentCourse" aria-label="Filter by course"></select>
+    <select id="studentGroup" aria-label="Filter by group"></select>
     <select id="studentState" aria-label="Filter by face status"><option value="">All students</option><option value="pending">Face pending</option><option value="ready">Face enrolled</option></select>
     <span class="spacer"></span><small id="studentCount"></small>
   </div>
@@ -432,7 +443,10 @@ dialog.narrow{max-width:min(460px,calc(100vw - 24px))}
         <label class="field"><span>Course code</span><input type="text" name="course" required maxlength="40" placeholder="SCSE2133" list="courseList" autocomplete="off"></label>
         <label class="field"><span>Matric number</span><input type="text" name="matric" required maxlength="40" autocomplete="off"></label>
       </div>
-      <label class="field"><span>Full name</span><input type="text" name="studentName" required maxlength="120" autocomplete="off"></label>
+      <div class="fields">
+        <label class="field" style="grid-column:span 2"><span>Full name</span><input type="text" name="studentName" required maxlength="120" autocomplete="off"></label>
+        <label class="field"><span>Group (optional)</span><input type="text" name="group" maxlength="40" placeholder="e.g. Group 3" list="groupList" autocomplete="off"></label>
+      </div>
       <label class="check"><input type="checkbox" name="consent"><span>The student agrees to store a face template and spoken name on this device. <small>Required before capturing a face or recording.</small></span></label>
       <div>
         <div class="row" style="margin-bottom:8px"><b>Face samples</b><small id="sampleHint">Add 2–3 photos (e.g. with and without glasses) for better recognition.</small></div>
@@ -460,6 +474,7 @@ dialog.narrow{max-width:min(460px,calc(100vw - 24px))}
   </form>
 </dialog>
 <datalist id="courseList"></datalist>
+<datalist id="groupList"></datalist>
 
 <!-- Face assign dialog -->
 <dialog id="faceDialog" class="narrow" aria-labelledby="fdTitle">
@@ -476,12 +491,34 @@ dialog.narrow{max-width:min(460px,calc(100vw - 24px))}
 <dialog id="importDialog" aria-labelledby="idTitle">
   <div class="dhead"><h2 id="idTitle">Import roster from CSV</h2><button class="btn ghost small" data-close aria-label="Close">✕</button></div>
   <div class="dbody stack">
-    <p class="muted">Use a CSV with columns for <b>matric</b> and <b>name</b> (and optionally <b>course</b>). Students are added with “face pending”; capture their faces later. Existing students are skipped.</p>
+    <p class="muted">Use a CSV with columns for <b>matric</b> and <b>name</b> (and optionally <b>course</b> and <b>group</b>). Students are added with “face pending”; capture their faces later. Existing students are skipped.</p>
     <label class="field"><span>Course code (used when the file has no course column)</span><input type="text" id="importCourse" maxlength="40" placeholder="SCSE2133" list="courseList"></label>
     <label class="field"><span>CSV file</span><input type="file" id="importFile" accept=".csv,text/csv"></label>
     <div id="importPreview"></div>
   </div>
   <div class="dfoot"><button class="btn secondary" data-close>Cancel</button><button class="btn" id="importGo" disabled>Import</button></div>
+</dialog>
+
+<!-- Groups dialog -->
+<dialog id="groupsDialog" aria-labelledby="gdTitle" style="max-width:min(900px,calc(100vw - 24px))">
+  <div class="dhead"><h2 id="gdTitle">Student groups</h2><button class="btn ghost small" data-close aria-label="Close">✕</button></div>
+  <div class="dbody stack">
+    <div class="fields">
+      <label class="field"><span>Course</span><select id="gdCourse"></select></label>
+      <label class="field"><span>Students per group</span><input type="number" id="gdSize" min="2" max="20" value="5"></label>
+      <label class="field"><span>Make groups by</span><select id="gdMethod"><option value="random">Random mix</option><option value="name">Name order</option><option value="matric">Matric order</option></select></label>
+    </div>
+    <div class="row">
+      <button class="btn secondary" type="button" id="gdAuto">Auto-create groups</button>
+      <label class="row" style="gap:6px;font-size:13px"><input type="checkbox" id="gdOnlyUngrouped" checked style="accent-color:var(--primary)"> Only students without a group</label>
+      <span class="spacer"></span>
+      <button class="btn ghost small" type="button" id="gdClear" style="color:var(--bad)">Clear all groups</button>
+    </div>
+    <p class="muted" style="font-size:13px">Type or pick a group for each student below. Changes are saved when you press Save groups. You can also import groups with a <b>group</b> column in the roster CSV.</p>
+    <div id="gdSummary" class="summary-bar"></div>
+    <div class="table-wrap" style="max-height:50vh"><table><thead><tr><th>Student</th><th>Matric</th><th>Attendance</th><th style="width:200px">Group</th></tr></thead><tbody id="gdRows"></tbody></table></div>
+  </div>
+  <div class="dfoot"><button class="btn secondary" data-close>Cancel</button><button class="btn" id="gdSave">Save groups</button></div>
 </dialog>
 
 <!-- Past attendance import dialog -->
@@ -637,6 +674,9 @@ const fmtDateTime = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.t
 const localStamp = iso => { const d = new Date(iso); if (!iso || isNaN(d)) return ''; const z = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}:${z(d.getSeconds())}`; };
 const METHOD = {photo: 'Classroom photo', door: 'Door check-in', manual: 'Marked by lecturer', qr: 'QR (old system)'};
 const initials = name => name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?';
+const groupOf = s => (s?.group ?? '').trim();
+const groupSort = (a, b) => (a === '' ? 1 : 0) - (b === '' ? 1 : 0) || a.localeCompare(b, undefined, {numeric: true, sensitivity: 'base'});
+const groupsIn = list => [...new Set(list.map(groupOf).filter(Boolean))].sort(groupSort);
 const statusOf = row => row.status ?? (row.present ? 'present' : 'absent');
 function tally(rows) {
   const t = {present: 0, absent: 0, excused: 0};
@@ -658,11 +698,22 @@ async function refresh() {
   const courses = [...new Set([...students, ...sessions].map(e => e.course))].sort();
   options($('courseFilter'), courses, 'All courses');
   options($('studentCourse'), courses, 'All courses');
+  refreshGroupFilters();
   options($('lectureCourse'), [...new Set(students.map(s => s.course))].sort(), 'Select course');
   $('courseList').replaceChildren(...courses.map(c => new Option(c)));
   renderStudents();
   dashboard();
 }
+
+function refreshGroupFilters() {
+  const sc = $('studentCourse').value, dc = $('courseFilter').value;
+  options($('studentGroup'), groupsIn(students.filter(s => !sc || s.course === sc)), 'All groups');
+  if (students.some(s => (!sc || s.course === sc) && !groupOf(s))) $('studentGroup').append(new Option('No group', '\u0000none'));
+  options($('dashGroup'), groupsIn(students.filter(s => !dc || s.course === dc)), 'All groups');
+  $('studentGroup').hidden = !groupsIn(students).length;
+  $('dashGroup').hidden = $('dashGroup').options.length < 2;
+}
+const groupMatch = (s, g) => !g || (g === '\u0000none' ? !groupOf(s) : groupOf(s) === g);
 
 /* ---------- Dashboard ---------- */
 let sortBy = 'rate', sortDir = 1;
@@ -718,7 +769,9 @@ function dashboard() {
 
   // Student table
   const q = $('dashSearch').value.trim().toLowerCase();
-  const rows = stats.filter(s => !q || `${s.student.name} ${s.student.matric}`.toLowerCase().includes(q)).sort((a, b) => {
+  const g = $('dashGroup').value;
+  const rows = stats.filter(s => groupMatch(s.student, g) && (!q || `${s.student.name} ${s.student.matric}`.toLowerCase().includes(q))).sort((a, b) => {
+    if (sortBy === 'group') return (groupSort(groupOf(a.student), groupOf(b.student)) || a.student.name.localeCompare(b.student.name)) * sortDir;
     const va = sortBy === 'name' ? a.student.name : a[sortBy] ?? -1, vb = sortBy === 'name' ? b.student.name : b[sortBy] ?? -1;
     return (typeof va === 'string' ? va.localeCompare(vb) : va - vb) * sortDir;
   });
@@ -729,11 +782,15 @@ function dashboard() {
     const nameCell = tr.insertCell();
     nameCell.append(el('b', {textContent: r.student.name}), el('br'), el('small', {textContent: r.student.matric}));
     if (r.rate != null && r.rate < settings.threshold) nameCell.append(' ', el('span', {className: 'chip bad', textContent: '⚠ Low'}));
+    const gc = tr.insertCell();
+    if (groupOf(r.student)) gc.append(el('span', {className: 'chip group', textContent: groupOf(r.student)})); else gc.append(el('small', {textContent: '—'}));
     tr.insertCell().textContent = r.student.course;
     for (const k of ['present', 'absent', 'excused']) Object.assign(tr.insertCell(), {className: 'num', textContent: r[k]});
     tr.insertCell().append(rateBar(r.rate));
   }
-  if (!rows.length) { const c = body.insertRow().insertCell(); c.colSpan = 6; c.className = 'empty'; c.textContent = students.length ? 'No students match.' : 'No students enrolled yet.'; }
+  if (!rows.length) { const c = body.insertRow().insertCell(); c.colSpan = 7; c.className = 'empty'; c.textContent = students.length ? 'No students match.' : 'No students enrolled yet.'; }
+
+  renderGroupTable(stats, history);
 
   // Session table
   const sbody = $('sessionRows');
@@ -763,6 +820,50 @@ function dashboard() {
   $('export').disabled = $('exportSummary').disabled = !history.length;
   const stale = !settings.lastBackup || Date.now() - settings.lastBackup > 14 * 864e5;
   $('backupBanner').hidden = !(stale && (students.length || sessions.length));
+}
+
+// Per-group summary: who is slipping, and did the group turn up last time.
+function groupStats(stats, history) {
+  const map = new Map();
+  for (const r of stats) {
+    const g = groupOf(r.student);
+    if (!g) continue;
+    const k = `${r.student.course}\u0000${g}`;
+    if (!map.has(k)) map.set(k, {course: r.student.course, group: g, members: []});
+    map.get(k).members.push(r);
+  }
+  return [...map.values()].map(x => {
+    const rated = x.members.filter(m => m.rate != null);
+    const last = history.filter(h => h.course === x.course).at(-1);
+    const lastRows = last ? x.members.map(m => last.roll.find(r => r.matric === m.student.matric)).filter(Boolean) : [];
+    return {...x, avg: rated.length ? Math.round(rated.reduce((n, m) => n + m.rate, 0) / rated.length) : null,
+      low: x.members.filter(m => m.rate != null && m.rate < settings.threshold), last, lastPresent: lastRows.filter(r => statusOf(r) === 'present').length, lastTotal: lastRows.length};
+  }).sort((a, b) => a.course.localeCompare(b.course) || groupSort(a.group, b.group));
+}
+function renderGroupTable(stats, history) {
+  const groups = groupStats(stats, history);
+  $('groupCard').hidden = !groups.length;
+  const body = $('groupRows');
+  body.replaceChildren();
+  for (const x of groups) {
+    const tr = body.insertRow();
+    const gc = tr.insertCell();
+    const link = el('button', {className: 'btn ghost small', style: 'padding:2px 6px', textContent: x.group, title: 'Show this group in the table below', onclick: () => {
+      if ($('courseFilter').value !== x.course) { $('courseFilter').value = x.course; refreshGroupFilters(); }
+      $('dashGroup').value = x.group; dashboard(); $('studentRows').closest('.card').scrollIntoView({behavior: 'smooth'});
+    }});
+    gc.append(link);
+    tr.insertCell().textContent = x.course;
+    Object.assign(tr.insertCell(), {className: 'num', textContent: x.members.length});
+    const lc = tr.insertCell();
+    const low = [...x.low].sort((p, q) => p.rate - q.rate);
+    if (low.length) { lc.append(...low.slice(0, 3).flatMap((m, i) => [i ? ', ' : '', el('span', {textContent: `${m.student.name} (${m.rate}%)`, style: 'color:var(--bad)'})])); if (low.length > 3) lc.append(el('small', {textContent: ` +${low.length - 3} more`})); }
+    else lc.append(el('small', {textContent: 'None'}));
+    tr.insertCell().append(rateBar(x.avg));
+    Object.assign(tr.insertCell(), {className: 'num', textContent: x.lastTotal ? `${x.lastPresent}/${x.lastTotal}` : '—', title: x.last ? fmtSlot(x.last.slot) : ''});
+  }
+  const ungrouped = stats.filter(r => !groupOf(r.student)).length;
+  $('groupNote').textContent = ungrouped ? `${ungrouped} student${ungrouped > 1 ? 's' : ''} not in a group` : '';
 }
 
 function drawTrend(history) {
@@ -827,7 +928,8 @@ for (const button of document.querySelectorAll('[data-sort]')) button.addEventLi
   button.textContent += sortDir > 0 ? ' ↑' : ' ↓';
   dashboard();
 });
-$('courseFilter').addEventListener('change', dashboard);
+$('courseFilter').addEventListener('change', () => { refreshGroupFilters(); dashboard(); });
+$('dashGroup').addEventListener('change', dashboard);
 $('dashSearch').addEventListener('input', dashboard);
 
 async function deleteSession(session) {
@@ -855,17 +957,18 @@ const label = {present: 'Present', absent: 'Absent', excused: 'Excused'};
 const courseSuffix = () => $('courseFilter').value ? `-${$('courseFilter').value}` : '';
 
 $('export').addEventListener('click', () => {
-  const rows = [['Course', 'Lecture slot', 'Note', 'Matric number', 'Student name', 'Attendance', 'Check-in time', 'Check-in method', 'Record saved at'],
-    ...filteredSessions().sort((a, b) => a.slot.localeCompare(b.slot)).flatMap(s => s.roll.map(r => [s.course, s.slot.replace('T', ' '), s.note ?? '', r.matric, r.name, label[statusOf(r)],
+  const groupFor = (course, matric) => groupOf(students.find(x => x.course === course && x.matric === matric));
+  const rows = [['Course', 'Lecture slot', 'Note', 'Matric number', 'Student name', 'Group', 'Attendance', 'Check-in time', 'Check-in method', 'Record saved at'],
+    ...filteredSessions().sort((a, b) => a.slot.localeCompare(b.slot)).flatMap(s => s.roll.map(r => [s.course, s.slot.replace('T', ' '), s.note ?? '', r.matric, r.name, groupFor(s.course, r.matric), label[statusOf(r)],
       statusOf(r) === 'present' ? localStamp(r.checkedInAt) : '', statusOf(r) === 'present' && r.checkedInAt ? METHOD[r.checkInSource] ?? '' : '', localStamp(s.savedAt)]))];
   csvDownload(`class-attendance${courseSuffix()}.csv`, rows);
 });
 $('exportSummary').addEventListener('click', () => {
   const history = filteredSessions().sort((a, b) => a.course.localeCompare(b.course) || a.slot.localeCompare(b.slot));
   const code = {present: 'P', absent: 'A', excused: 'E'};
-  const rows = [['Course', 'Matric number', 'Student name', ...history.map(h => `${h.course} ${h.slot.replace('T', ' ')}`), 'Present', 'Absent', 'Excused', 'Rate %', `Below ${settings.threshold}%`]];
-  for (const r of studentStats(history)) {
-    rows.push([r.student.course, r.student.matric, r.student.name,
+  const rows = [['Course', 'Group', 'Matric number', 'Student name', ...history.map(h => `${h.course} ${h.slot.replace('T', ' ')}`), 'Present', 'Absent', 'Excused', 'Rate %', `Below ${settings.threshold}%`]];
+  for (const r of studentStats(history).filter(x => groupMatch(x.student, $('dashGroup').value)).sort((a, b) => a.student.course.localeCompare(b.student.course) || groupSort(groupOf(a.student), groupOf(b.student)) || a.student.name.localeCompare(b.student.name))) {
+    rows.push([r.student.course, groupOf(r.student), r.student.matric, r.student.name,
       ...history.map(h => { if (h.course !== r.student.course) return ''; const row = h.roll.find(x => x.matric === r.student.matric); if (!row) return ''; const st = statusOf(row); return st === 'present' && row.checkedInAt ? `P ${localStamp(row.checkedInAt).slice(11, 16)}` : code[st]; }),
       r.present, r.absent, r.excused, r.rate ?? '', r.rate != null && r.rate < settings.threshold ? 'YES' : '']);
   }
@@ -960,15 +1063,16 @@ function playButton(student) {
 
 function renderStudents() {
   const q = $('studentSearch').value.trim().toLowerCase();
-  const course = $('studentCourse').value, state = $('studentState').value;
+  const course = $('studentCourse').value, state = $('studentState').value, group = $('studentGroup').value;
   const history = sessions;
-  const list = students.filter(s => (!course || s.course === course) && (!q || `${s.name} ${s.matric}`.toLowerCase().includes(q)) &&
+  const list = students.filter(s => (!course || s.course === course) && groupMatch(s, group) && (!q || `${s.name} ${s.matric}`.toLowerCase().includes(q)) &&
     (!state || (state === 'pending') !== hasFace(s))).sort((a, b) => a.course.localeCompare(b.course) || a.name.localeCompare(b.name));
   const grid = $('roster');
   grid.replaceChildren();
   for (const s of list) {
     const t = tally(history.filter(h => h.course === s.course).flatMap(h => h.roll.filter(r => r.matric === s.matric)));
     const chips = el('div', {className: 'chips'},
+      groupOf(s) ? el('span', {className: 'chip group', textContent: groupOf(s)}) : null,
       hasFace(s) ? el('span', {className: 'chip good', textContent: `✓ ${s.descriptors.length} face sample${s.descriptors.length > 1 ? 's' : ''}`}) : el('span', {className: 'chip warn', textContent: '⚠ Face pending'}),
       s.voice ? el('span', {className: 'chip', textContent: '🔊 Name recorded'}) : null,
       t.rate != null ? el('span', {className: `chip ${t.rate < settings.threshold ? 'bad' : ''}`, textContent: `Attendance ${t.rate}%`}) : null);
@@ -990,7 +1094,8 @@ function renderStudents() {
   $('pendingBanner').hidden = !pending;
   $('pendingBanner').textContent = `${pending} student${pending > 1 ? 's have' : ' has'} no face sample yet and can only be marked manually. Use “Capture face” on their card.`;
 }
-for (const id of ['studentSearch', 'studentCourse', 'studentState']) $(id).addEventListener('input', renderStudents);
+for (const id of ['studentSearch', 'studentGroup', 'studentState']) $(id).addEventListener('input', renderStudents);
+$('studentCourse').addEventListener('input', () => { refreshGroupFilters(); renderStudents(); });
 
 async function deleteStudent(s) {
   if (!await ask({title: `Remove ${s.name}?`, text: `This deletes their face template and voice clip for ${s.course}. Past attendance records are kept for reporting.`, ok: 'Remove student', danger: true})) return;
@@ -1009,6 +1114,10 @@ function openStudent(student = null) {
   form.elements.course.value = student?.course ?? $('studentCourse').value ?? '';
   form.elements.matric.value = student?.matric ?? '';
   form.elements.studentName.value = student?.name ?? '';
+  form.elements.group.value = student?.group ?? '';
+  const updateGroupList = () => $('groupList').replaceChildren(...groupsIn(students.filter(x => x.course === form.elements.course.value.trim().toUpperCase())).map(g => new Option(g)));
+  form.elements.course.oninput = updateGroupList;
+  updateGroupList();
   form.elements.course.readOnly = form.elements.matric.readOnly = !!student;
   form.elements.consent.checked = !!student?.consentAt;
   samples = (student?.descriptors ?? []).map(d => ({descriptor: Array.from(d), saved: true}));
@@ -1156,7 +1265,7 @@ handle($('enrollForm'), 'submit', async event => {
   const now = new Date().toISOString();
   const descriptors = samples.map(s => s.descriptor);
   const record = {
-    ...(editing ?? {}), course, matric, name, descriptors, descriptor: descriptors[0],
+    ...(editing ?? {}), course, matric, name, group: form.elements.group.value.trim().replace(/\s+/g, ' ').slice(0, 40), descriptors, descriptor: descriptors[0],
     voice: voice ?? null,
     consentAt: samples.length || voice ? (editing?.consentAt && !fresh.length && !voiceChanged ? editing.consentAt : now) : null,
     createdAt: editing?.createdAt ?? now, updatedAt: now
@@ -1175,8 +1284,92 @@ handle($('enrollForm'), 'submit', async event => {
 });
 $('newStudent').onclick = () => openStudent();
 
+/* ---------- Groups manager ---------- */
+let gdDraft = new Map();  // matric -> group, for the course being edited
+function gdStudents() { return students.filter(s => s.course === $('gdCourse').value).sort((a, b) => a.name.localeCompare(b.name)); }
+function gdRender() {
+  const list = gdStudents();
+  const body = $('gdRows');
+  body.replaceChildren();
+  const history = sessions.filter(h => h.course === $('gdCourse').value);
+  const names = [...new Set([...list.map(s => gdDraft.get(s.matric) ?? '')].filter(Boolean))].sort(groupSort);
+  $('groupList').replaceChildren(...names.map(g => new Option(g)));
+  for (const s of list) {
+    const t = tally(history.flatMap(h => h.roll.filter(r => r.matric === s.matric)));
+    const tr = body.insertRow();
+    tr.insertCell().textContent = s.name;
+    tr.insertCell().textContent = s.matric;
+    tr.insertCell().append(rateBar(t.rate));
+    const input = el('input', {type: 'text', value: gdDraft.get(s.matric) ?? '', maxLength: 40, placeholder: 'No group'});
+    input.setAttribute('list', 'groupList');
+    input.setAttribute('aria-label', `Group for ${s.name}`);
+    input.addEventListener('change', () => { gdDraft.set(s.matric, input.value.trim().replace(/\s+/g, ' ')); gdSummary(); });
+    tr.insertCell().append(input);
+  }
+  if (!list.length) { const c = body.insertRow().insertCell(); c.colSpan = 4; c.className = 'empty'; c.textContent = 'No students in this course.'; }
+  gdSummary();
+}
+function gdSummary() {
+  const counts = new Map();
+  for (const s of gdStudents()) { const g = gdDraft.get(s.matric) || ''; counts.set(g, (counts.get(g) ?? 0) + 1); }
+  $('gdSummary').replaceChildren(...[...counts.keys()].sort(groupSort).map(g => el('span', {className: `chip ${g ? 'group' : ''}`, textContent: `${g || 'No group'}: ${counts.get(g)}`})));
+}
+function gdLoad() {
+  gdDraft = new Map(gdStudents().map(s => [s.matric, groupOf(s)]));
+  gdRender();
+}
+$('manageGroups').onclick = () => {
+  const courses = [...new Set(students.map(s => s.course))].sort();
+  if (!courses.length) { fail('Enroll or import students first.'); return; }
+  options($('gdCourse'), courses);
+  if (courses.includes($('studentCourse').value)) $('gdCourse').value = $('studentCourse').value;
+  gdLoad();
+  $('groupsDialog').showModal();
+};
+handle($('gdCourse'), 'change', async () => { gdLoad(); });
+$('gdAuto').onclick = () => {
+  const size = Math.max(2, Math.min(20, Math.round(+$('gdSize').value) || 5));
+  const only = $('gdOnlyUngrouped').checked;
+  let pool = gdStudents().filter(s => !only || !gdDraft.get(s.matric));
+  if (!pool.length) { toast('Everyone already has a group. Untick “Only students without a group” to regroup everyone.'); return; }
+  const method = $('gdMethod').value;
+  if (method === 'random') { pool = [...pool]; for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; } }
+  else if (method === 'matric') pool = [...pool].sort((a, b) => a.matric.localeCompare(b.matric));
+  // Fill existing groups that are short first (when only adding newcomers), then make new ones.
+  const taken = new Set(only ? [...gdDraft.values()].filter(Boolean) : []);
+  if (!only) for (const s of gdStudents()) gdDraft.set(s.matric, '');
+  const nGroups = Math.max(1, Math.round(pool.length / size));
+  let next = 1;
+  const newNames = [];
+  while (newNames.length < nGroups) { const name = `Group ${next++}`; if (!taken.has(name)) newNames.push(name); }
+  // Spread evenly so group sizes differ by at most one.
+  pool.forEach((s, i) => gdDraft.set(s.matric, newNames[i % nGroups]));
+  gdRender();
+  toast(`Made ${nGroups} group${nGroups > 1 ? 's' : ''} for ${pool.length} students. Press Save groups to keep them.`);
+};
+handle($('gdClear'), 'click', async () => {
+  if (!await ask({title: 'Clear all groups?', text: `Removes every student in ${$('gdCourse').value} from their group. Nothing is saved until you press Save groups.`, ok: 'Clear'})) return;
+  for (const s of gdStudents()) gdDraft.set(s.matric, '');
+  gdRender();
+});
+handle($('gdSave'), 'click', async () => {
+  if (writing) return;
+  const changed = gdStudents().filter(s => (gdDraft.get(s.matric) ?? '') !== groupOf(s));
+  if (!changed.length) { $('groupsDialog').close(); return; }
+  writing = true;
+  try {
+    const now = new Date().toISOString();
+    await tx('students', 'readwrite', t => { const st = t.objectStore('students'); for (const s of changed) st.put({...s, group: (gdDraft.get(s.matric) ?? '').slice(0, 40), updatedAt: now}); });
+    $('groupsDialog').close();
+    await refresh();
+    if (activeTab === 'lecture' && !dirty() && !photos.length) loadLecture(); else renderRoll();
+    toast(`Groups saved for ${changed.length} student${changed.length > 1 ? 's' : ''}.`, 'success');
+  } finally { writing = false; }
+});
+$('groupsDialog').querySelectorAll('[data-close]').forEach(b => b.onclick = () => $('groupsDialog').close());
+
 /* ---------- Roster import ---------- */
-let importRows = [];
+let importRows = [], importGroupUpdates = [];
 function parseCSV(text) {
   const rows = []; let row = [], cell = '', quoted = false;
   text = text.replace(/^﻿/, '');
@@ -1199,23 +1392,29 @@ function buildImport(text) {
   if (!rows.length) throw new Error('The file is empty.');
   const head = rows[0].map(h => h.toLowerCase());
   const find = (...names) => head.findIndex(h => names.some(n => h.includes(n)));
-  let iM = find('matric', 'student id', 'id no', 'no. matrik', 'matrik'), iN = find('name', 'nama'), iC = find('course', 'kursus', 'subject', 'code');
+  let iM = find('matric', 'student id', 'id no', 'no. matrik', 'matrik'), iN = find('name', 'nama'), iC = find('course', 'kursus', 'subject', 'code'), iG = find('group', 'kumpulan', 'team');
   let body = rows.slice(1);
-  if (iM < 0 || iN < 0) { iM = 0; iN = 1; iC = rows[0].length > 2 ? 2 : -1; body = rows; }
+  if (iM < 0 || iN < 0) { iM = 0; iN = 1; iC = rows[0].length > 2 ? 2 : -1; iG = -1; body = rows; }
   const fallback = $('importCourse').value.trim().toUpperCase();
-  const seen = new Set(students.map(key));
-  const out = [], issues = [];
+  const seen = new Set();
+  const out = [], issues = [], groupUpdates = [];
   for (const r of body) {
     const matric = (r[iM] ?? '').toUpperCase().slice(0, 40), name = (r[iN] ?? '').replace(/\s+/g, ' ').slice(0, 120);
     const course = ((iC >= 0 ? r[iC] : '') || fallback).toUpperCase().slice(0, 40);
     if (!matric || !name) { issues.push('missing matric or name'); continue; }
     if (!course) { issues.push('missing course'); continue; }
+    const group = (iG >= 0 ? r[iG] ?? '' : '').replace(/\s+/g, ' ').trim().slice(0, 40);
     const k = `${course}\u0000${matric}`;
-    if (seen.has(k)) { issues.push('already enrolled'); continue; }
+    const existing = students.find(x => key(x) === k);
+    if (existing) {
+      if (group && groupOf(existing) !== group) { groupUpdates.push({student: existing, group}); continue; }
+      issues.push('already enrolled'); continue;
+    }
+    if (seen.has(k)) { issues.push('duplicate row'); continue; }
     seen.add(k);
-    out.push({course, matric, name});
+    out.push({course, matric, name, group});
   }
-  return {out, issues};
+  return {out, issues, groupUpdates};
 }
 async function previewImport() {
   const file = $('importFile').files[0];
@@ -1224,34 +1423,35 @@ async function previewImport() {
   importRows = [];
   $('importGo').disabled = true;
   if (!file) return;
-  const {out, issues} = buildImport(await file.text());
+  const {out, issues, groupUpdates} = buildImport(await file.text());
   importRows = out;
+  importGroupUpdates = groupUpdates;
   const skipped = issues.reduce((m, i) => (m[i] = (m[i] ?? 0) + 1, m), {});
-  preview.append(el('p', {innerHTML: `<b>${out.length}</b> student${out.length === 1 ? '' : 's'} ready to import.`}));
+  preview.append(el('p', {innerHTML: `<b>${out.length}</b> new student${out.length === 1 ? '' : 's'} ready to import.${groupUpdates.length ? ` <b>${groupUpdates.length}</b> enrolled student${groupUpdates.length === 1 ? '' : 's'} will get their group updated.` : ''}`}));
   if (issues.length) preview.append(el('p', {className: 'muted', textContent: 'Skipped: ' + Object.entries(skipped).map(([k, v]) => `${v} ${k}`).join(', ')}));
   if (out.length) {
     const t = el('table');
-    t.createTHead().insertRow().append(...['Course', 'Matric', 'Name'].map(h => el('th', {textContent: h})));
+    t.createTHead().insertRow().append(...['Course', 'Matric', 'Name', 'Group'].map(h => el('th', {textContent: h})));
     const b = t.createTBody();
-    for (const r of out.slice(0, 6)) { const tr = b.insertRow(); for (const v of [r.course, r.matric, r.name]) tr.insertCell().textContent = v; }
+    for (const r of out.slice(0, 6)) { const tr = b.insertRow(); for (const v of [r.course, r.matric, r.name, r.group || '—']) tr.insertCell().textContent = v; }
     preview.append(el('div', {className: 'table-wrap'}, t));
     if (out.length > 6) preview.append(el('small', {textContent: `…and ${out.length - 6} more`}));
   }
-  $('importGo').disabled = !out.length;
+  $('importGo').disabled = !out.length && !groupUpdates.length;
 }
 $('importRoster').onclick = () => { $('importFile').value = ''; $('importCourse').value = $('studentCourse').value; $('importPreview').replaceChildren(); $('importGo').disabled = true; $('importDialog').showModal(); };
 handle($('importFile'), 'change', previewImport);
 handle($('importCourse'), 'input', previewImport);
 for (const b of document.querySelectorAll('[data-close]')) b.onclick = () => b.closest('dialog').close();
 handle($('importGo'), 'click', async () => {
-  if (writing || !importRows.length) return;
+  if (writing || (!importRows.length && !importGroupUpdates.length)) return;
   writing = true;
   try {
     const now = new Date().toISOString();
-    await tx('students', 'readwrite', t => { const store = t.objectStore('students'); for (const r of importRows) store.put({...r, descriptors: [], voice: null, consentAt: null, createdAt: now, updatedAt: now}); });
+    await tx('students', 'readwrite', t => { const store = t.objectStore('students'); for (const r of importRows) store.put({...r, descriptors: [], voice: null, consentAt: null, createdAt: now, updatedAt: now}); for (const u of importGroupUpdates) store.put({...u.student, group: u.group, updatedAt: now}); });
     $('importDialog').close();
     await refresh();
-    toast(`Imported ${importRows.length} students. Capture their faces next.`, 'success');
+    toast(importRows.length ? `Imported ${importRows.length} students${importGroupUpdates.length ? ` and updated ${importGroupUpdates.length} groups` : ''}. Capture their faces next.` : `Updated groups for ${importGroupUpdates.length} students.`, 'success');
     $('studentState').value = 'pending';
     renderStudents();
   } finally { writing = false; }
@@ -1313,12 +1513,24 @@ function renderRoll() {
   area.replaceChildren();
   const matchedBy = new Map();
   photos.forEach((p, pi) => p.faces.forEach(f => { if (f.matric && !f.ignored) matchedBy.set(f.matric, f); }));
-  const sorted = [...roll].sort((a, b) => a.name.localeCompare(b.name));
+  const byGroup = $('rosterByGroup').checked;
+  const gOf = r => groupOf(studentByMatric(r.matric));
+  const sorted = [...roll].sort((a, b) => (byGroup ? groupSort(gOf(a), gOf(b)) : 0) || a.name.localeCompare(b.name));
+  let lastGroup = null;
   for (const r of sorted) {
-    if (q && !`${r.name} ${r.matric}`.toLowerCase().includes(q)) continue;
+    if (q && !`${r.name} ${r.matric} ${gOf(r)}`.toLowerCase().includes(q)) continue;
     const s = studentByMatric(r.matric);
+    if (byGroup && gOf(r) !== lastGroup) {
+      lastGroup = gOf(r);
+      const members = roll.filter(x => gOf(x) === lastGroup);
+      const here = members.filter(x => x.status === 'present').length;
+      const g = lastGroup;
+      area.append(el('div', {className: 'ghead'}, el('span', {textContent: g || 'No group'}), el('span', {className: 'chip', textContent: `${here}/${members.length} present`}), el('span', {className: 'spacer'}),
+        g ? el('button', {type: 'button', className: 'btn ghost small', textContent: 'Mark group present', onclick: () => { members.forEach(x => { if (x.status === 'absent') mark(x, 'present', 'manual'); }); renderRoll(); }}) : null));
+    }
     const face = matchedBy.get(r.matric);
     const sub = [r.matric];
+    if (!byGroup && s && groupOf(s)) sub.push(groupOf(s));
     if (face) sub.push(face.auto ? `face match (${Math.round((1 - face.distance) * 100)}% similar)` : 'face assigned by you');
     else if (s && !hasFace(s)) sub.push('no face enrolled');
     if (r.status === 'present' && r.checkedInAt) sub.push(`in at ${fmtTime(r.checkedInAt)}${{door: ' (door)', photo: ' (photo)', qr: ' (QR)'}[r.checkInSource] ?? ''}`);
@@ -1338,6 +1550,7 @@ function renderRoll() {
     area.append(row);
   }
   if (!roll.length) area.append(el('p', {className: 'empty', textContent: $('lectureCourse').value ? 'No students enrolled in this course.' : 'Select a course to load its roster.'}));
+  $('byGroupWrap').hidden = !roll.some(r => groupOf(studentByMatric(r.matric)));
   const t = tally(roll);
   $('rosterSummary').replaceChildren(
     el('span', {className: 'chip good', textContent: `${t.present} present`}),
@@ -1616,6 +1829,8 @@ for (const id of ['lectureCourse', 'slot']) handle($(id), 'change', async e => {
   loadLecture();
 });
 $('rosterSearch').addEventListener('input', renderRoll);
+$('rosterByGroup').checked = settings.rosterByGroup ?? true;
+$('rosterByGroup').addEventListener('change', () => { settings.rosterByGroup = $('rosterByGroup').checked; saveSettings(); renderRoll(); });
 $('allPresent').onclick = () => { roll.forEach(r => { if (r.status !== 'excused') mark(r, 'present', 'manual'); }); renderRoll(); };
 $('allAbsent').onclick = () => { roll.forEach(r => { if (r.status !== 'excused') mark(r, 'absent', 'manual'); }); renderRoll(); };
 handle($('resetLecture'), 'click', async () => {
@@ -1874,7 +2089,7 @@ handle($('restoreFile'), 'change', async e => {
     const descriptors = (s.descriptors ?? (s.descriptor ? [s.descriptor] : [])).filter(validDesc).slice(0, MAX_SAMPLES);
     let voiceBlob = null;
     if (typeof s.voice === 'string' && /^data:audio\//.test(s.voice)) voiceBlob = await dataURLToBlob(s.voice);
-    inStudents.push({course: s.course.slice(0, 40), matric: s.matric.slice(0, 40), name: s.name.slice(0, 120), descriptors, descriptor: descriptors[0], voice: voiceBlob,
+    inStudents.push({course: s.course.slice(0, 40), matric: s.matric.slice(0, 40), name: s.name.slice(0, 120), group: typeof s.group === 'string' ? s.group.slice(0, 40) : '', descriptors, descriptor: descriptors[0], voice: voiceBlob,
       consentAt: s.consentAt ?? (descriptors.length || voiceBlob ? 'restored' : null), createdAt: s.createdAt ?? null, updatedAt: s.updatedAt ?? null});
   }
   const inSessions = data.sessions.filter(s => str(s?.course) && str(s?.slot) && Array.isArray(s.roll)).map(s => ({
