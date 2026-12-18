@@ -713,9 +713,26 @@ function options(select, values, placeholder) {
   if (values.includes(current)) select.value = current;
 }
 
+// Every lecture lists every student enrolled in its course. A student added
+// after a lecture was recorded is added to it as Absent, so their record can
+// be corrected later from their attendance page.
+async function fillRolls() {
+  const byCourse = new Map();
+  for (const s of students) { if (!byCourse.has(s.course)) byCourse.set(s.course, []); byCourse.get(s.course).push(s); }
+  const updates = [];
+  for (const h of sessions) {
+    const have = new Set(h.roll.map(r => r.matric));
+    const missing = (byCourse.get(h.course) ?? []).filter(s => !have.has(s.matric));
+    if (missing.length) updates.push({...h, roll: [...h.roll, ...missing.map(s => ({matric: s.matric, name: s.name, status: 'absent', present: false, checkedInAt: null, checkInSource: null, remark: ''}))]});
+  }
+  if (!updates.length) return false;
+  await tx('sessions', 'readwrite', t => { const store = t.objectStore('sessions'); for (const u of updates) store.put(u); });
+  return true;
+}
 async function refresh() {
   [students, sessions] = await Promise.all([storage('students', 'getAll'), storage('sessions', 'getAll')]);
   for (const s of students) s.descriptors ??= s.descriptor ? [s.descriptor] : [];
+  if (await fillRolls()) sessions = await storage('sessions', 'getAll');
   const courses = [...new Set([...students, ...sessions].map(e => e.course))].sort();
   options($('courseFilter'), courses, 'All courses');
   options($('studentCourse'), courses, 'All courses');
