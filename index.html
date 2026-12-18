@@ -204,6 +204,24 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .detail-row input[type=text]{min-width:140px;padding:5px 8px}
 .detail-row.off td{color:var(--muted)}
 
+.insights .cols{margin-top:16px}
+.mini-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:10px}
+.mini-metrics div{background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:8px 10px}
+.mini-metrics b{display:block;font-size:22px;line-height:1.2}
+.mini-metrics small{font-size:12px}
+.mini-metrics .bad b{color:var(--bad)}.mini-metrics .warn b{color:var(--warn)}.mini-metrics .good b{color:var(--good)}
+.ilist{display:flex;flex-direction:column}
+.ilist .irow{display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--border)}
+.ilist .irow:last-child{border-bottom:0}
+.ilist .irow .who{flex:1;min-width:0}
+.ilist .irow .who small{display:block}
+.stack-bar{display:flex;gap:2px;height:22px;border-radius:6px;overflow:hidden;background:var(--surface);margin:6px 0 12px}
+.stack-bar span{display:block;height:100%;min-width:3px}
+.mlegend{display:grid;grid-template-columns:auto 1fr auto auto;gap:6px 10px;align-items:center;font-size:14px}
+.mlegend i{width:12px;height:12px;border-radius:3px;display:inline-block}
+.viz{--s1:#257de0;--s2:#f47230;--s3:#00b894;--s4:#f2a600;--s5:#ee7fac;--s6:#008a17}
+[data-theme=dark] .viz{--s1:#338ced;--s2:#e76624;--s3:#00a888;--s4:#d28e05;--s5:#e24d8b;--s6:#0aac23}
+
 /* Sticky action bar */
 .actionbar{position:fixed;left:0;right:0;bottom:0;z-index:15;background:color-mix(in srgb,var(--surface) 92%,transparent);backdrop-filter:blur(8px);border-top:1px solid var(--border)}
 .actionbar .inner{max-width:1180px;margin:0 auto;padding:12px 16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
@@ -295,6 +313,20 @@ dialog.narrow{max-width:min(460px,calc(100vw - 24px))}
     <div class="card">
       <h3>Students below <span class="thresholdText">80%</span></h3>
       <div id="atRisk"></div>
+    </div>
+  </div>
+  <div id="insights" class="insights" hidden>
+    <div class="cols">
+      <div class="card"><div class="row" style="margin-bottom:6px"><h3 style="margin:0">Week-by-week trend</h3><span class="spacer"></span><span id="weekTrendChip"></span></div><div class="chart" id="weekChart"></div></div>
+      <div class="card"><h3>Projected final rate</h3><p class="muted" id="projNote" style="font-size:13px;margin-bottom:10px"></p><div id="projStats" class="mini-metrics"></div><div id="projList"></div></div>
+    </div>
+    <div class="cols">
+      <div class="card"><h3>Absent several lectures in a row</h3><div id="streakList"></div></div>
+      <div class="card"><h3>Lateness</h3><p class="muted" id="lateNote" style="font-size:13px;margin-bottom:10px"></p><div id="lateList"></div></div>
+    </div>
+    <div class="cols">
+      <div class="card"><h3>Attendance by day and time</h3><div id="dayList"></div></div>
+      <div class="card"><h3>How students checked in</h3><div id="methodBar"></div></div>
     </div>
   </div>
   <div class="card" style="margin-top:16px" id="groupCard" hidden>
@@ -426,6 +458,12 @@ dialog.narrow{max-width:min(460px,calc(100vw - 24px))}
       <label class="field"><span>Low-attendance warning below (%)</span><input type="number" id="setThreshold" min="1" max="100" step="1"></label>
       <label class="field"><span>Face match strictness</span>
         <select id="setStrict"><option value="0.45">Strict (fewer suggestions, fewer mistakes)</option><option value="0.50">Balanced (recommended)</option><option value="0.55">Lenient (more suggestions, check carefully)</option></select></label>
+      <div class="fields">
+        <label class="field"><span>Late after (minutes from start)</span><input type="number" id="setLate" min="0" max="120" step="1"></label>
+        <label class="field"><span>Lectures in the semester</span><input type="number" id="setSemester" min="1" max="200" step="1"></label>
+        <label class="field"><span>Flag absences in a row from</span><input type="number" id="setStreak" min="2" max="10" step="1"></label>
+      </div>
+      <label class="check"><input type="checkbox" id="setQrLate"><span>Use QR (old system) times for lateness. Leave off if the QR times were recorded at the end of class rather than on arrival.</span></label>
       <label class="check"><input type="checkbox" id="setExcused"><span>Leave excused absences (e.g. medical certificate) out of the attendance rate</span></label>
       <p class="muted" style="font-size:13px">Suggested matches always need your confirmation. A face is only suggested when it is clearly closer to one student than to anyone else, and never when two faces in one photo point to the same student.</p>
       <div class="row"><button class="btn secondary" id="resetSettings">Reset to defaults</button></div>
@@ -612,7 +650,7 @@ function ask({title, text, ok = 'Confirm', danger = false, cancel = 'Cancel', ty
 }
 
 /* ---------- Settings ---------- */
-const DEFAULTS = {threshold: 80, distance: 0.50, margin: 0.06, excludeExcused: true, theme: null, lastBackup: null};
+const DEFAULTS = {threshold: 80, distance: 0.50, margin: 0.06, excludeExcused: true, theme: null, lastBackup: null, lateMinutes: 10, semesterLectures: 28, streakAlert: 2, qrLateness: false};
 let settings = {...DEFAULTS, ...JSON.parse(localStorage.getItem('class-attendance-settings') || '{}')};
 const saveSettings = () => localStorage.setItem('class-attendance-settings', JSON.stringify(settings));
 function applyTheme() {
@@ -832,6 +870,7 @@ function dashboard() {
   if (!rows.length) { const c = body.insertRow().insertCell(); c.colSpan = 7; c.className = 'empty'; c.textContent = students.length ? 'No students match.' : 'No students enrolled yet.'; }
 
   renderGroupTable(stats, history);
+  renderInsights(stats, history);
 
   // Session table
   const sbody = $('sessionRows');
@@ -861,6 +900,173 @@ function dashboard() {
   $('export').disabled = $('exportSummary').disabled = !history.length;
   const stale = !settings.lastBackup || Date.now() - settings.lastBackup > 14 * 864e5;
   $('backupBanner').hidden = !(stale && (students.length || sessions.length));
+}
+
+/* ---------- Insights ---------- */
+const studentLink = s => el('button', {className: 'linkish', textContent: s.name, onclick: () => openDetail(s)});
+const irow = (...kids) => el('div', {className: 'irow'}, ...kids);
+const empty = text => el('p', {className: 'muted', textContent: text});
+const minutesLate = (row, slot) => (new Date(row.checkedInAt) - new Date(slot)) / 6e4;
+function renderInsights(stats, history) {
+  $('insights').hidden = !history.length;
+  if (!history.length) return;
+  const g = $('dashGroup').value;
+  const people = stats.filter(r => groupMatch(r.student, g));
+  const lecturesOf = course => history.filter(h => h.course === course);  // ascending by slot
+
+  // 1. Week-by-week trend (semester week 1 = week of the first lecture)
+  const monday = slot => { const d = new Date(slot.slice(0, 10) + 'T00:00'); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d; };
+  const first = monday(history[0].slot);
+  const weeks = new Map();
+  for (const h of history) {
+    const w = Math.round((monday(h.slot) - first) / 6048e5) + 1;
+    if (!weeks.has(w)) weeks.set(w, {w, rows: [], start: monday(h.slot)});
+    weeks.get(w).rows.push(...h.roll.filter(r => { const s = students.find(x => x.course === h.course && x.matric === r.matric); return !g || (s && groupMatch(s, g)); }));
+  }
+  const wdata = [...weeks.values()].sort((a, b) => a.w - b.w).map(x => { const t = tally(x.rows); return {label: `W${x.w}`, value: t.rate, tip: `Week ${x.w} (from ${x.start.toLocaleDateString(undefined, {day: 'numeric', month: 'short'})}): ${pctText(t.rate)}, ${t.present} present marks`}; }).filter(d => d.value != null);
+  barChart($('weekChart'), wdata);
+  const chip = $('weekTrendChip');
+  chip.replaceChildren();
+  if (wdata.length >= 4) {
+    const recent = wdata.slice(-2), before = wdata.slice(0, -2);
+    const avg = a => a.reduce((n, d) => n + d.value, 0) / a.length;
+    const diff = Math.round(avg(recent) - avg(before));
+    chip.append(el('span', {className: `chip ${diff <= -5 ? 'bad' : diff >= 5 ? 'good' : ''}`, textContent: diff === 0 ? 'Steady' : `${diff > 0 ? '▲ Up' : '▼ Down'} ${Math.abs(diff)} pts (last 2 weeks vs before)`}));
+  }
+
+  // 2. Projected final rate
+  const thr = settings.threshold / 100, total = settings.semesterLectures;
+  const proj = people.map(r => {
+    const held = lecturesOf(r.student.course).length;
+    const remaining = Math.max(0, total - held);
+    const counted = settings.excludeExcused ? r.present + r.absent : r.total;
+    const best = counted + remaining ? (r.present + remaining) / (counted + remaining) : 1;
+    const need = Math.max(0, Math.ceil(thr * (counted + remaining) - r.present - 1e-9));
+    return {...r, remaining, best, need, cant: best < thr - 1e-9, tight: best >= thr - 1e-9 && need > 0 && need >= remaining - 1};
+  });
+  const maxHeld = Math.max(...[...new Set(people.map(r => r.student.course))].map(c => lecturesOf(c).length), 0);
+  $('projNote').textContent = `Assumes ${total} lectures in the semester (${Math.max(0, total - maxHeld)} still to come). Change this in Data & settings.`;
+  const cant = proj.filter(r => r.cant).sort((a, b) => a.best - b.best), tight = proj.filter(r => r.tight).sort((a, b) => b.need - a.need);
+  $('projStats').replaceChildren(
+    el('div', {className: cant.length ? 'bad' : ''}, el('b', {textContent: cant.length}), el('small', {textContent: `can no longer reach ${settings.threshold}%`})),
+    el('div', {className: tight.length ? 'warn' : ''}, el('b', {textContent: tight.length}), el('small', {textContent: 'must attend (almost) every remaining lecture'})),
+    el('div', {className: 'good'}, el('b', {textContent: proj.length - cant.length - tight.length}), el('small', {textContent: 'on track'})));
+  const pl = el('div', {className: 'ilist'});
+  for (const r of [...cant, ...tight].slice(0, 8)) pl.append(irow(el('div', {className: 'who'}, studentLink(r.student), el('small', {textContent: r.cant ? `Best possible: ${Math.round(r.best * 100)}%` : `Needs ${r.need} of the ${r.remaining} remaining lectures`})),
+    el('span', {className: `chip ${r.cant ? 'bad' : 'warn'}`, textContent: `Now ${pctText(r.rate)}`})));
+  if (cant.length + tight.length > 8) pl.append(el('small', {textContent: `+${cant.length + tight.length - 8} more`}));
+  $('projList').replaceChildren(pl);
+
+  // 3. Consecutive absences (counting back from each student's latest lecture)
+  const streaks = people.map(r => {
+    let n = 0, lastIn = null;
+    for (const h of [...lecturesOf(r.student.course)].reverse()) {
+      const row = h.roll.find(x => x.matric === r.student.matric);
+      if (!row) continue;
+      const st = statusOf(row);
+      if (st === 'absent' && lastIn == null) n++;
+      else if (st === 'present') { lastIn = h.slot; break; }
+      else if (st === 'excused' && lastIn == null) continue;
+    }
+    return {...r, streak: n, lastIn};
+  }).filter(r => r.streak >= settings.streakAlert).sort((a, b) => b.streak - a.streak);
+  const sl = el('div', {className: 'ilist'});
+  for (const r of streaks.slice(0, 10)) sl.append(irow(el('div', {className: 'who'}, studentLink(r.student), el('small', {textContent: r.lastIn ? `Last attended ${fmtSlot(r.lastIn)}` : 'Has not attended yet'})),
+    el('span', {className: `chip ${r.streak >= settings.streakAlert + 1 ? 'bad' : 'warn'}`, textContent: `${r.streak} in a row`})));
+  if (streaks.length > 10) sl.append(el('small', {textContent: `+${streaks.length - 10} more`}));
+  $('streakList').replaceChildren(streaks.length ? sl : empty(`Nobody has missed ${settings.streakAlert} or more lectures in a row.`));
+
+  // 4. Lateness (arrival-type check-ins only)
+  const usable = src => ['door', 'edited'].includes(src) || (settings.qrLateness && src === 'qr');
+  const late = [];
+  let all = [];
+  for (const r of people) {
+    const mins = lecturesOf(r.student.course).map(h => { const row = h.roll.find(x => x.matric === r.student.matric && statusOf(x) === 'present' && x.checkedInAt && usable(x.checkInSource)); return row ? minutesLate(row, h.slot) : null; }).filter(m => m != null && m > -90 && m < 300);
+    if (!mins.length) continue;
+    all = all.concat(mins);
+    const n = mins.filter(m => m > settings.lateMinutes).length;
+    late.push({...r, n, of: mins.length, avg: Math.round(mins.reduce((a, b) => a + b, 0) / mins.length)});
+  }
+  const lateAll = all.filter(m => m > settings.lateMinutes).length;
+  $('lateNote').textContent = all.length
+    ? `${Math.round(100 * lateAll / all.length)}% of ${all.length} recorded arrivals were more than ${settings.lateMinutes} min after the start. Uses door check-in and edited times${settings.qrLateness ? ' and QR times' : ''}.`
+    : `No arrival times yet. Door check-in records when each student arrives (classroom photos are taken during class, so they are left out)${settings.qrLateness ? '' : '; QR times are left out (change in Data & settings)'}.`;
+  const lateRows = late.filter(r => r.n).sort((a, b) => b.n - a.n || b.avg - a.avg);
+  const ll = el('div', {className: 'ilist'});
+  for (const r of lateRows.slice(0, 8)) ll.append(irow(el('div', {className: 'who'}, studentLink(r.student), el('small', {textContent: `Arrives on average ${r.avg >= 0 ? `${r.avg} min after` : `${-r.avg} min before`} the start`})),
+    el('span', {className: 'chip warn', textContent: `Late ${r.n} of ${r.of}`})));
+  if (lateRows.length > 8) ll.append(el('small', {textContent: `+${lateRows.length - 8} more`}));
+  $('lateList').replaceChildren(lateRows.length ? ll : all.length ? empty('Nobody has arrived late.') : '');
+
+  // 5. Day and time pattern
+  const multi = new Set(history.map(h => h.course)).size > 1;
+  const slots = new Map();
+  for (const h of history) {
+    const d = new Date(h.slot);
+    const k = `${multi ? h.course + ' ' : ''}${(d.getDay() + 6) % 7}|${h.slot.slice(11, 16)}`;
+    if (!slots.has(k)) slots.set(k, {k, course: h.course, label: `${multi ? h.course + ' · ' : ''}${d.toLocaleDateString(undefined, {weekday: 'long'})} ${d.toLocaleTimeString(undefined, {hour: 'numeric', minute: '2-digit'})}`, rows: [], n: 0});
+    const x = slots.get(k);
+    x.n++;
+    x.rows.push(...h.roll.filter(r => { const s = students.find(y => y.course === h.course && y.matric === r.matric); return !g || (s && groupMatch(s, g)); }));
+  }
+  const dl = el('div', {className: 'ilist'});
+  for (const x of [...slots.values()].sort((a, b) => a.k.localeCompare(b.k))) {
+    const t = tally(x.rows);
+    dl.append(irow(el('div', {className: 'who'}, el('b', {textContent: x.label}), el('small', {textContent: `${x.n} lecture${x.n > 1 ? 's' : ''}`})), rateBar(t.rate)));
+  }
+  $('dayList').replaceChildren(dl);
+
+  // 6. Check-in methods (present marks only)
+  const kinds = [['door', 'Door check-in'], ['photo', 'Classroom photo'], ['qr', 'QR (old system)'], ['manual', 'Marked by lecturer'], ['edited', 'Edited by lecturer'], ['none', 'No time recorded']];
+  const counts = Object.fromEntries(kinds.map(([k]) => [k, 0]));
+  for (const h of history) for (const r of h.roll) {
+    if (statusOf(r) !== 'present') continue;
+    const s = students.find(y => y.course === h.course && y.matric === r.matric);
+    if (g && !(s && groupMatch(s, g))) continue;
+    counts[r.checkedInAt && counts[r.checkInSource] != null ? r.checkInSource : r.checkedInAt ? 'manual' : 'none']++;
+  }
+  const sum = Object.values(counts).reduce((a, b) => a + b, 0);
+  const box = el('div', {className: 'viz'});
+  if (!sum) box.append(empty('No present marks yet.'));
+  else {
+    const bar = el('div', {className: 'stack-bar', role: 'img', 'aria-label': kinds.map(([k, l]) => `${l} ${counts[k]}`).join(', ')});
+    const legend = el('div', {className: 'mlegend'});
+    kinds.forEach(([k, l], i) => {
+      if (counts[k]) bar.append(el('span', {style: `flex:${counts[k]};background:var(--s${i + 1})`, title: `${l}: ${counts[k]}`}));
+      legend.append(el('i', {style: `background:var(--s${i + 1})`}), el('span', {textContent: l}), el('b', {textContent: counts[k], style: 'text-align:right;font-variant-numeric:tabular-nums'}), el('small', {textContent: `${Math.round(100 * counts[k] / sum)}%`, style: 'text-align:right'}));
+    });
+    box.append(bar, legend);
+  }
+  $('methodBar').replaceChildren(box);
+}
+
+// Simple bar chart (0–100%) with the attendance target line and hover tips.
+function barChart(box, data) {
+  box.replaceChildren();
+  if (!data.length) { box.append(empty('Not enough data yet.')); return; }
+  const W = 600, H = 200, L = 34, R = 8, T = 10, B = 24, ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('role', 'img');
+  svg.setAttribute('aria-label', data.map(d => `${d.label} ${d.value}%`).join(', '));
+  const mk = (tag, attrs, parent = svg) => { const n = document.createElementNS(ns, tag); for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v); parent.append(n); return n; };
+  const y = v => T + (H - T - B) * (1 - v / 100);
+  const grid = mk('g', {class: 'grid'}), axis = mk('g', {class: 'axis'});
+  for (const v of [0, 50, 100]) { mk('line', {x1: L, x2: W - R, y1: y(v), y2: y(v)}, grid); mk('text', {x: L - 6, y: y(v) + 4, 'text-anchor': 'end'}, axis).textContent = `${v}%`; }
+  const step = (W - L - R) / data.length, bw = Math.max(4, Math.min(36, step - 4));
+  const tip = el('div', {className: 'tooltip', hidden: true});
+  data.forEach((d, i) => {
+    const x = L + i * step + (step - bw) / 2, top = y(d.value), r = Math.min(4, bw / 2, Math.max(0, y(0) - top));
+    const bar = mk('path', {d: `M${x},${y(0)} V${top + r} Q${x},${top} ${x + r},${top} H${x + bw - r} Q${x + bw},${top} ${x + bw},${top + r} V${y(0)} Z`, fill: 'var(--primary)'});
+    const hit = mk('rect', {x: L + i * step, y: T, width: step, height: H - T - B, fill: 'transparent', tabindex: 0});
+    const show = () => { bar.setAttribute('fill', 'color-mix(in srgb, var(--primary) 70%, var(--text))'); tip.hidden = false; tip.textContent = d.tip; const rc = svg.getBoundingClientRect(); tip.style.left = `${((x + bw / 2) / W) * rc.width}px`; tip.style.top = `${(top / H) * rc.height}px`; };
+    const hide = () => { bar.setAttribute('fill', 'var(--primary)'); tip.hidden = true; };
+    hit.addEventListener('mouseenter', show); hit.addEventListener('focus', show); hit.addEventListener('mouseleave', hide); hit.addEventListener('blur', hide);
+    if (data.length <= 20 || i % 2 === 0) mk('text', {x: L + i * step + step / 2, y: H - 6, 'text-anchor': 'middle'}, axis).textContent = d.label;
+  });
+  const ty = y(settings.threshold);
+  mk('line', {x1: L, x2: W - R, y1: ty, y2: ty, class: 'threshold'});
+  mk('text', {x: W - R, y: ty - 4, 'text-anchor': 'end', class: 'threshold-label'}).textContent = `${settings.threshold}% target`;
+  box.append(svg, tip);
 }
 
 // Per-group summary: who is slipping, and did the group turn up last time.
@@ -2335,6 +2541,7 @@ async function renderData() {
   $('setThreshold').value = settings.threshold;
   $('setStrict').value = settings.distance.toFixed(2);
   $('setExcused').checked = settings.excludeExcused;
+  $('setLate').value = settings.lateMinutes; $('setSemester').value = settings.semesterLectures; $('setStreak').value = settings.streakAlert; $('setQrLate').checked = settings.qrLateness;
   if (navigator.storage?.estimate) {
     const [{usage, quota}, persisted] = await Promise.all([navigator.storage.estimate(), navigator.storage.persisted?.() ?? false]);
     $('storageInfo').textContent = `${students.length} students and ${sessions.length} lecture records, using about ${(usage / 1048576).toFixed(1)} MB of ${(quota / 1073741824).toFixed(1)} GB available. ${persisted ? 'Protected from automatic clean-up.' : 'The browser may clear this data if disk space runs low.'}`;
@@ -2349,7 +2556,12 @@ handle($('persist'), 'click', async () => {
 $('setThreshold').addEventListener('change', () => { const v = Math.round(+$('setThreshold').value); if (v >= 1 && v <= 100) { settings.threshold = v; saveSettings(); dashboard(); renderStudents(); } else $('setThreshold').value = settings.threshold; });
 $('setStrict').addEventListener('change', () => { settings.distance = +$('setStrict').value; saveSettings(); });
 $('setExcused').addEventListener('change', () => { settings.excludeExcused = $('setExcused').checked; saveSettings(); dashboard(); renderStudents(); });
-$('resetSettings').onclick = () => { Object.assign(settings, {threshold: DEFAULTS.threshold, distance: DEFAULTS.distance, margin: DEFAULTS.margin, excludeExcused: DEFAULTS.excludeExcused}); saveSettings(); renderData(); dashboard(); renderStudents(); toast('Settings reset.'); };
+for (const [id, k, lo, hi] of [['setLate', 'lateMinutes', 0, 120], ['setSemester', 'semesterLectures', 1, 200], ['setStreak', 'streakAlert', 2, 10]]) $(id).addEventListener('change', () => {
+  const v = Math.round(+$(id).value);
+  if (v >= lo && v <= hi) { settings[k] = v; saveSettings(); dashboard(); } else $(id).value = settings[k];
+});
+$('setQrLate').addEventListener('change', () => { settings.qrLateness = $('setQrLate').checked; saveSettings(); dashboard(); });
+$('resetSettings').onclick = () => { Object.assign(settings, {threshold: DEFAULTS.threshold, distance: DEFAULTS.distance, margin: DEFAULTS.margin, excludeExcused: DEFAULTS.excludeExcused, lateMinutes: DEFAULTS.lateMinutes, semesterLectures: DEFAULTS.semesterLectures, streakAlert: DEFAULTS.streakAlert, qrLateness: DEFAULTS.qrLateness}); saveSettings(); renderData(); dashboard(); renderStudents(); toast('Settings reset.'); };
 
 /* ---------- Navigation ---------- */
 function show(tab) {
