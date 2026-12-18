@@ -550,6 +550,9 @@ dialog.narrow{max-width:min(460px,calc(100vw - 24px))}
     <label class="field"><span>PDF files</span><input type="file" id="historyFiles" accept="application/pdf,.pdf" multiple></label>
     <div id="historyCourses" class="stack"></div>
     <div id="historyPreview"></div>
+    <label class="field"><span>Only import these students (optional)</span><input type="text" id="historyOnly" placeholder="Matric numbers, e.g. A25CS0045, A24CS0031" autocomplete="off">
+      <small>Use this to bring in one student's attendance, for example someone who moved here from another section. Only their records are added to this course's lectures on the same date, and nobody else's marks change.</small></label>
+    <div id="historyOthers"></div>
     <label class="field" id="historyExistingWrap" hidden><span>When a lecture slot already exists in the app</span>
       <select id="historyExisting"><option value="merge">Merge: keep anyone already marked present, add QR check-ins</option><option value="skip">Skip that lecture</option><option value="replace">Replace with the PDF</option></select></label>
   </div>
@@ -2103,7 +2106,7 @@ async function parseAttendancePdf(file) {
   const slot = `${date}T${to24(dm[4])}`;
   const roll = rows.filter(r => !r.outsider);
   if (!roll.length) throw new Error('No students found in this report.');
-  return {file: file.name, code, courseTitle: courseText.replace(/^[^-]*-\s*/, ''), section: header.section ?? '', slot, date, roll, outsiders: rows.length - roll.length};
+  return {file: file.name, code, courseTitle: courseText.replace(/^[^-]*-\s*/, ''), section: header.section ?? '', slot, date, roll, others: rows.filter(r => r.outsider), outsiders: rows.length - roll.length};
 }
 
 let historyReports = [];
@@ -2112,19 +2115,54 @@ function suggestCourse(code, section) {
   const courses = [...new Set([...students, ...sessions].map(e => e.course))];
   return courses.find(c => c === code) ?? courses.find(c => c.replace(/[^A-Z0-9]/g, '').startsWith(code)) ?? code;
 }
+const historyTicked = new Set();  // "Not from this class" students the lecturer chose to count
+const onlyList = () => new Set($('historyOnly').value.toUpperCase().split(/[\s,;]+/).filter(Boolean));
 function historyPlan() {
-  const mode = $('historyExisting').value;
+  const only = onlyList();
+  const mode = only.size ? 'merge' : $('historyExisting').value;
   return historyReports.filter(r => !r.error).map(r => {
     const course = historyCourseMap.get(r.code) ?? r.code;
-    const existing = sessions.find(s => s.course === course && s.slot === r.slot);
     const enrolled = new Set(students.filter(s => s.course === course).map(s => s.matric));
-    const newcomers = r.roll.filter(x => !enrolled.has(x.matric));
-    return {...r, course, existing, newcomers, action: existing ? mode : 'add', present: r.roll.filter(x => x.time && to24(x.time)).length};
+    // Someone scanned in under "Not from this class" still counts when they are now
+    // enrolled in this course (e.g. moved here from another section), or you tick them.
+    let roll = [...r.roll, ...r.others.filter(x => enrolled.has(x.matric) || historyTicked.has(x.matric))];
+    let existing = sessions.find(s => s.course === course && s.slot === r.slot), slot = r.slot;
+    if (only.size) {
+      roll = [...r.roll, ...r.others].filter(x => only.has(x.matric));
+      // Another section meets at a different time: use this course's lecture on the same day.
+      existing ??= sessions.filter(s => s.course === course && s.slot.slice(0, 10) === r.date).sort((a, b) => a.slot.localeCompare(b.slot))[0];
+      if (existing) slot = existing.slot;
+    }
+    const newcomers = roll.filter(x => !enrolled.has(x.matric));
+    const action = only.size ? (existing && roll.length ? 'merge' : 'skip') : existing ? mode : 'add';
+    return {...r, src: r, roll, slot, course, existing, newcomers, action, present: roll.filter(x => x.time && to24(x.time)).length, reason: only.size && !roll.length ? 'Student not in this PDF' : only.size && !existing ? 'No lecture on this date' : ''};
   });
+}
+function renderOthers() {
+  const box = $('historyOthers');
+  box.replaceChildren();
+  const seen = new Map();
+  for (const r of historyReports) for (const x of r.others ?? []) {
+    const k = x.matric;
+    if (!seen.has(k)) seen.set(k, {...x, count: 0, course: historyCourseMap.get(r.code) ?? r.code});
+    if (x.time) seen.get(k).count++;
+  }
+  if (!seen.size || onlyList().size) return;
+  const list = [...seen.values()].sort((a, b) => a.name.localeCompare(b.name));
+  const wrap = el('details', {className: 'check', style: 'display:block'});
+  wrap.append(el('summary', {style: 'cursor:pointer;font-weight:600', textContent: `“Not from this class” in the PDFs: ${list.length} student${list.length > 1 ? 's' : ''}. Tick anyone who belongs to this class.`}));
+  for (const x of list) {
+    const enrolled = students.some(s => s.course === x.course && s.matric === x.matric);
+    const cb = el('input', {type: 'checkbox', checked: enrolled || historyTicked.has(x.matric), disabled: enrolled});
+    cb.addEventListener('change', () => { cb.checked ? historyTicked.add(x.matric) : historyTicked.delete(x.matric); renderHistoryTable(); });
+    wrap.append(el('label', {className: 'row', style: 'gap:8px;margin-top:6px;font-size:14px'}, cb, el('span', {textContent: `${x.name} (${x.matric})`}), el('small', {textContent: enrolled ? `already enrolled · scanned in ${x.count}×` : `scanned in ${x.count}×`})));
+  }
+  if (list.some(x => students.some(s => s.course === x.course && s.matric === x.matric))) wrap.open = true;
+  box.append(wrap);
 }
 function renderHistory() {
   const courses = $('historyCourses'), preview = $('historyPreview');
-  courses.replaceChildren(); preview.replaceChildren();
+  courses.replaceChildren(); preview.replaceChildren(); $('historyOthers').replaceChildren();
   const codes = [...new Set(historyReports.filter(r => !r.error).map(r => r.code))];
   for (const code of codes) {
     if (!historyCourseMap.has(code)) historyCourseMap.set(code, suggestCourse(code));
@@ -2137,6 +2175,7 @@ function renderHistory() {
   renderHistoryTable();
 }
 function renderHistoryTable() {
+  if (!$('historyOthers').childElementCount) renderOthers();
   const preview = $('historyPreview');
   preview.replaceChildren();
   if (!historyReports.length) { $('historyGo').disabled = true; $('historyExistingWrap').hidden = true; return; }
@@ -2148,12 +2187,12 @@ function renderHistoryTable() {
     const tr = body.insertRow();
     tr.insertCell().textContent = r.file;
     if (r.error) { const c = tr.insertCell(); c.colSpan = 4; c.append(el('span', {className: 'chip bad', textContent: r.error})); continue; }
-    const p = plan.find(x => x.file === r.file && x.slot === r.slot);
+    const p = plan.find(x => x.src === r);
     tr.insertCell().textContent = p.course;
     tr.insertCell().textContent = fmtSlot(p.slot);
     Object.assign(tr.insertCell(), {className: 'num', textContent: `${p.present}/${p.roll.length}`});
     const status = tr.insertCell();
-    status.append(p.existing ? el('span', {className: 'chip warn', textContent: {merge: 'Exists: merge', skip: 'Exists: skip', replace: 'Exists: replace'}[p.action]}) : el('span', {className: 'chip good', textContent: 'New'}));
+    status.append(p.reason ? el('span', {className: 'chip', textContent: p.reason}) : onlyList().size ? el('span', {className: 'chip good', textContent: `Update ${fmtSlot(p.slot)}`}) : p.existing ? el('span', {className: 'chip warn', textContent: {merge: 'Exists: merge', skip: 'Exists: skip', replace: 'Exists: replace'}[p.action]}) : el('span', {className: 'chip good', textContent: 'New'}));
   }
   const ok = plan.filter(p => p.action !== 'skip');
   const newStudents = new Map();
@@ -2163,14 +2202,15 @@ function renderHistoryTable() {
     el('p', {innerHTML: `<b>${ok.length}</b> lecture${ok.length === 1 ? '' : 's'} will be imported${newStudents.size ? `, and <b>${newStudents.size}</b> student${newStudents.size === 1 ? '' : 's'} will be added as “face pending”` : ''}.`}),
     dupSlots ? el('p', {className: 'banner', textContent: `${dupSlots} file${dupSlots > 1 ? 's are' : ' is'} for the same course and slot as another file; the later one wins.`}) : '',
     el('div', {className: 'table-wrap'}, table));
-  $('historyExistingWrap').hidden = !plan.some(p => p.existing);
+  $('historyExistingWrap').hidden = !plan.some(p => p.existing) || onlyList().size > 0;
   $('historyGo').disabled = !ok.length || writing;
 }
 for (const b of document.querySelectorAll('[data-open-history]')) b.addEventListener('click', () => {
-  historyReports = []; $('historyFiles').value = ''; renderHistory(); $('historyDialog').showModal();
+  historyReports = []; historyTicked.clear(); $('historyFiles').value = ''; $('historyOnly').value = ''; renderHistory(); $('historyDialog').showModal();
 });
 $('historyDialog').querySelectorAll('[data-close]').forEach(b => b.onclick = () => $('historyDialog').close());
 $('historyExisting').addEventListener('change', renderHistoryTable);
+$('historyOnly').addEventListener('input', () => { renderOthers(); renderHistoryTable(); });
 handle($('historyFiles'), 'change', async e => {
   const files = [...e.target.files];
   historyReports = [];
